@@ -1,0 +1,12 @@
+<Solution>  
+  <Folder Name="/Shared/">
+    <Project Path="Shared/Core/Core.csproj" />
+    <Project Path="Shared/Framework/Framework.csproj" />
+    <Project Path="Shared/SharedKernel/SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/Shared/SoltutionItems/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="Shared/Shared.slnx" />
+  </Folder>
+</Solution>

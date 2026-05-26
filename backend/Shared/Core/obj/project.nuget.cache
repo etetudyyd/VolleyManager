@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "dgSpecHash": "84Yt0nsfkwI=",
+  "success": true,
+  "projectFilePath": "D:\\WVL\\VolleyManager\\backend\\Shared\\Core\\Core.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\ryzhk\\.nuget\\packages\\asyncfixer\\2.1.0\\asyncfixer.2.1.0.nupkg.sha512",
+    "C:\\Users\\ryzhk\\.nuget\\packages\\csharpfunctionalextensions\\3.6.0\\csharpfunctionalextensions.3.6.0.nupkg.sha512",
+    "C:\\Users\\ryzhk\\.nuget\\packages\\dapper\\2.1.66\\dapper.2.1.66.nupkg.sha512",
+    "C:\\Users\\ryzhk\\.nuget\\packages\\fluentvalidation\\12.1.1\\fluentvalidation.12.1.1.nupkg.sha512",
+    "C:\\Users\\ryzhk\\.nuget\\packages\\fluentvalidation.dependencyinjectionextensions\\12.1.1\\fluentvalidation.dependencyinjectionextensions.12.1.1.nupkg.sha512",
+    "C:\\Users\\ryzhk\\.nuget\\packages\\meziantou.analyzer\\3.0.44\\meziantou.analyzer.3.0.44.nupkg.sha512",
+    "C:\\Users\\ryzhk\\.nuget\\packages\\microsoft.codeanalysis.bannedapianalyzers\\4.14.0\\microsoft.codeanalysis.bannedapianalyzers.4.14.0.nupkg.sha512",
+    "C:\\Users\\ryzhk\\.nuget\\packages\\microsoft.extensions.dependencyinjection.abstractions\\10.0.7\\microsoft.extensions.dependencyinjection.abstractions.10.0.7.nupkg.sha512",
+    "C:\\Users\\ryzhk\\.nuget\\packages\\microsoft.extensions.dependencymodel\\10.0.0\\microsoft.extensions.dependencymodel.10.0.0.nupkg.sha512",
+    "C:\\Users\\ryzhk\\.nuget\\packages\\microsoft.extensions.logging.abstractions\\10.0.7\\microsoft.extensions.logging.abstractions.10.0.7.nupkg.sha512",
+    "C:\\Users\\ryzhk\\.nuget\\packages\\roslynator.analyzers\\4.15.0\\roslynator.analyzers.4.15.0.nupkg.sha512",
+    "C:\\Users\\ryzhk\\.nuget\\packages\\scrutor\\7.0.0\\scrutor.7.0.0.nupkg.sha512",
+    "C:\\Users\\ryzhk\\.nuget\\packages\\sonaranalyzer.csharp\\10.24.0.138807\\sonaranalyzer.csharp.10.24.0.138807.nupkg.sha512"
+  ],
+  "logs": []
+}
