@@ -1,12 +1,19 @@
-<Solution>  
+<Solution>
+  <Folder Name="/App/">
+    <Project Path="App/VolleyManager.Api/VolleyManager.Api.csproj" />
+  </Folder>
+  <Folder Name="/Modules/">
+    <Project Path="Modules/Tournaments/Tournaments.csproj" />
+  </Folder>
   <Folder Name="/Shared/">
     <Project Path="Shared/Core/Core.csproj" />
     <Project Path="Shared/Framework/Framework.csproj" />
     <Project Path="Shared/SharedKernel/SharedKernel.csproj" />
   </Folder>
-  <Folder Name="/Shared/SoltutionItems/">
+  <Folder Name="/Solution Items/">
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />
+    <File Path="BannedSymbols.txt" />
     <File Path="Shared/Shared.slnx" />
   </Folder>
 </Solution>

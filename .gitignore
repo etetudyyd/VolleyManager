@@ -1,0 +1,22 @@
+# .NET
+**/bin/
+**/obj/
+.build-check/
+*.user
+*.suo
+*.DotSettings.user
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+
+# Local agent/tool state
+.agents/
+.serena/
+skills-lock.json
+
+# Environment
+.env
+.env.*
+!.env.example
