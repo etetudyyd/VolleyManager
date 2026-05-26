@@ -2,75 +2,40 @@
 
 ## Project
 
-Web platform for organizing, managing, monitoring, and archiving volleyball tournaments.
+VolleyManager is a web platform for organizing, managing, monitoring, and archiving volleyball tournaments.
 
-The product must support tournament organizers, team representatives, referees, and public visitors. The MVP focuses on public tournament pages, team registration, match scheduling, result entry, standings calculation, payments, and archive import from Excel.
+The product must support public visitors, team representatives, referees or match secretaries, tournament organizers, and super administrators. The MVP focuses on public tournament pages, team registration, match scheduling, result entry, standings calculation, hosted payments, media uploads, and Excel archive import.
 
-Primary language of the UI: Ukrainian.
-
-## Product Scope
-
-### Core Users
-
-- Public visitor: browses tournaments, schedules, results, standings, teams, and match pages.
-- Team representative: creates a team, manages roster, submits tournament applications, and pays registration fees.
-- Referee or match secretary: opens assigned matches and enters results from a mobile device.
-- Tournament organizer: creates tournaments, manages applications, schedules matches, confirms results, and monitors standings.
-- Super administrator: manages users, tournaments, settings, and moderation.
-
-### MVP Features
-
-- Public tournament catalog.
-- SEO-friendly public tournament pages.
-- Tournament overview, schedule, results, standings, teams, and match details.
-- User registration and external authentication.
-- Team creation and roster management.
-- Team application to a tournament.
-- Registration fee payment through hosted checkout.
-- Organizer dashboard.
-- Manual match scheduling.
-- Mobile-friendly result entry.
-- Automatic winner detection from set scores.
-- Automatic standings recalculation.
-- Media upload for team logos, player photos, and tournament assets.
-- Excel import for already played tournaments to populate the archive.
-
-### Deferred Features
-
-- Full real-time live scoring.
-- Advanced player statistics.
-- PDF or Excel export.
-- Dark theme.
-- White-label organizer branding.
-- Mobile app.
-- Complex multi-language support.
+Primary UI language: Ukrainian.
 
 ## Architecture
 
 Use a modular monolith.
 
-The system should be deployed as one application, while code is separated into explicit business modules with clear boundaries.
+The backend is deployed as one ASP.NET Core application, but the code is split into explicit business modules with clear boundaries. Do not introduce microservices for the MVP. The expected scale is about 1000 total users, not 1000 concurrent users, so operational simplicity matters more than distributed architecture.
 
-Recommended backend style:
+Recommended backend stack:
 
-- .NET 10.
-- ASP.NET Core.
-- C#.
-- Modular monolith.
-- DDD for business-heavy areas.
-- Clean Architecture inside modules where useful.
-- Vertical Slices for application use cases.
+- .NET 10, ASP.NET Core, C#.
 - PostgreSQL as the primary database.
-- EF Core as ORM.
+- EF Core for writes and persistence.
+- Dapper for optimized read models and list/detail queries.
 - REST API.
+- Background jobs with Quartz.NET or Hangfire only when needed.
 - SignalR only when live updates become necessary.
-- Background jobs with Hangfire or Quartz.NET.
 
-Avoid microservices for the MVP. The expected user base is about 1000 total users, not 1000 concurrent users, so operational simplicity is more valuable than distributed complexity.
+Recommended frontend stack:
+
+- Next.js, React, TypeScript.
+- Feature-Sliced Design.
+- TanStack Query for server state.
+- React Hook Form and Zod for forms.
+- Tailwind CSS, shadcn/ui, lucide-react.
+- Vitest, Testing Library, Playwright.
 
 ## Backend Modules
 
-Suggested modules:
+Start with these modules:
 
 - Identity.
 - Tournaments.
@@ -84,31 +49,157 @@ Suggested modules:
 - Notifications.
 - ArchiveImport.
 
-Each module should expose only intentional contracts to other modules. Avoid direct cross-module data access from application code unless it is explicitly accepted by the architecture.
+Each module owns its domain model, application use cases, persistence mapping, and intentional contracts. Application code must not reach directly into another module's tables or internals unless the dependency is explicit and accepted.
 
-## Domain Model
+Prefer this layout inside the backend application:
 
-### Identity
+```text
+backend/
+  App/
+    VolleyManager.Api/
+  Modules/
+    Tournaments/
+      Contracts/
+      Domain/
+      Application/
+      Infrastructure/
+      Presentation/
+    Teams/
+      Contracts/
+      Domain/
+      Application/
+      Infrastructure/
+      Presentation/
+  Shared/
+    SharedKernel/
+    Core/
+    Framework/
+```
 
-- User.
-- Role.
-- ExternalLogin.
-- Permission.
+Dependency direction:
 
-Use ASP.NET Core Identity or a compatible identity model. External login providers should include email-based authentication and may include Google and Microsoft.
+- `Api` references module `Presentation`/registration entry points and shared framework.
+- Module `Presentation` references module `Application` and contracts.
+- Module `Infrastructure` references module `Application` and `Domain`.
+- Module `Application` references `Domain`, contracts, and shared core abstractions.
+- Module `Domain` references only `SharedKernel`.
+- Module `Contracts` contains DTOs only and must not contain business logic.
 
-### Tournament Management
+## Build And Tooling
+
+The SDK is pinned in `global.json`. When changing .NET SDK versions, update `global.json`; do not rely on whatever SDK is installed on the host.
+
+Common commands:
+
+```bash
+dotnet restore backend/backend.slnx
+dotnet build backend/backend.slnx
+dotnet test backend/backend.slnx
+```
+
+`backend/Directory.Build.props` is intentionally strict:
+
+- Warnings are treated as errors.
+- Nullable reference types are enabled.
+- Code analysis is enabled.
+- Analyzer rules should be fixed instead of suppressed.
+- If a rule must be disabled, add a narrow justification near the configuration.
+
+Central package management is enabled. Add package versions in `backend/Directory.Packages.props`, then reference packages in `.csproj` files without a `Version` attribute.
+
+Use the banned API list in `backend/BannedSymbols.txt`. In particular:
+
+- Use `Guid.CreateVersion7()` instead of `Guid.NewGuid()`.
+- Use `Task.Delay(...)` instead of `Thread.Sleep(...)`.
+- Use `ILogger` instead of `Console.Write*`.
+- Do not throw raw `Exception(string)` for expected failures.
+
+Naming and style:
+
+- Public constants use `ALL_UPPER_SNAKE_CASE`.
+- Private and internal fields use `_camelCase`.
+- Prefer file-scoped namespaces.
+- Keep `using` directives outside namespaces.
+- Prefer explicit names over ambiguous short names.
+
+Each new project should keep global usings minimal. Do not add broad global usings just for convenience.
+
+## Application Style
+
+Use vertical slices for use cases.
+
+A feature slice normally contains:
+
+1. Request/response contract.
+2. Command or query record.
+3. Endpoint mapping.
+4. Validator.
+5. Handler.
+
+Keep endpoints thin. Endpoints map HTTP input to a command/query, call the handler, and return the standardized response. Domain rules belong in domain or application code, not controllers/endpoints.
+
+Use `CancellationToken` in all async backend operations.
+
+Use FluentValidation for input validation. Validation errors should become structured API errors, not unhandled exceptions.
+
+Use a Result pattern for expected business failures. Return errors such as validation, not found, conflict, authorization, and failure as values. Throw exceptions only for truly unexpected conditions or infrastructure paths that must throw.
+
+## Reads And Writes
+
+Separate read and write paths.
+
+Queries:
+
+- Use Dapper through the current database connection or transaction manager.
+- Return DTO/read models directly.
+- Write SQL with explicit column names.
+- Use pagination for public and admin lists.
+
+Commands:
+
+- Use domain entities, repositories where useful, and EF Core.
+- Persist through a transaction manager or unit-of-work boundary.
+- Enforce uniqueness with database unique indexes, not only pre-checks.
+- Map database constraint violations to structured errors.
+
+Do not create generic repositories unless the codebase already uses them consistently and they reduce real duplication. Prefer module-specific repository interfaces for aggregate access.
+
+## Database
+
+Use PostgreSQL.
+
+Use UUID primary keys unless there is a strong reason not to. Prefer version 7 UUIDs for new records.
+
+Store timestamps in UTC. Display dates and times with Ukrainian locale and the tournament timezone, usually `Europe/Kyiv`. Use 24-hour time.
+
+Use optimistic concurrency for important aggregates:
 
 - Tournament.
-- TournamentSettings.
-- TournamentGroup.
-- Venue.
-- TournamentStatus.
-- TournamentFormat.
-- PointsRules.
-- TiebreakerRules.
+- Match.
+- TeamRegistration.
+- Payment.
 
-Important statuses:
+Keep audit history for:
+
+- Match result changes.
+- Payment webhook processing.
+- Registration approval or rejection.
+- Important organizer actions.
+- Archive import confirmation.
+
+Recommended indexes:
+
+- Tournament slug.
+- Match tournament/date/status.
+- Team registration tournament/team/status.
+- Payment provider IDs.
+- Public lookup fields.
+
+Standings may be stored as a read model or materialized table, but confirmed match results and set scores are the source of truth.
+
+## Domain Rules
+
+Important tournament statuses:
 
 - Draft.
 - RegistrationOpen.
@@ -116,28 +207,6 @@ Important statuses:
 - InProgress.
 - Completed.
 - Archived.
-
-### Teams
-
-- Team.
-- Player.
-- PlayerPosition.
-- TeamLogo.
-
-Player positions:
-
-- Setter.
-- OutsideHitter.
-- Opposite.
-- MiddleBlocker.
-- Libero.
-- Universal.
-
-### Registrations
-
-- TeamRegistration.
-- RegistrationStatus.
-- ApprovalDecision.
 
 Important registration statuses:
 
@@ -148,15 +217,6 @@ Important registration statuses:
 - Rejected.
 - Cancelled.
 
-### Matches
-
-- Match.
-- MatchSet.
-- MatchResult.
-- MatchStatus.
-- MatchStage.
-- ResultAuditEntry.
-
 Important match statuses:
 
 - Scheduled.
@@ -165,25 +225,23 @@ Important match statuses:
 - Postponed.
 - Cancelled.
 
-The source of truth for results is match data and set scores. Standings should be recalculated from confirmed match results.
+Player positions:
 
-### Standings
+- Setter.
+- OutsideHitter.
+- Opposite.
+- MiddleBlocker.
+- Libero.
+- Universal.
 
-- StandingRow.
-- StandingRules.
-- PointsRule.
-- TiebreakerRule.
-
-Standings may be stored as a read model or materialized table. Do not treat stored standings as the only source of truth.
-
-Default volleyball scoring rules:
+Default volleyball standings points:
 
 - Win 3:0 or 3:1 gives 3 tournament points.
 - Win 3:2 gives 2 tournament points.
 - Loss 2:3 gives 1 tournament point.
 - Loss 0:3 or 1:3 gives 0 tournament points.
 
-Default sorting:
+Default standings sorting:
 
 - Tournament points.
 - Wins.
@@ -191,64 +249,36 @@ Default sorting:
 - Point difference.
 - Head-to-head result.
 
-### Payments
+## Payments
 
-- Payment.
-- PaymentStatus.
-- PaymentPurpose.
-- PaymentProvider.
-- PaymentWebhookEvent.
+Use hosted checkout. Never store card data.
 
-Payment statuses:
-
-- Pending.
-- Paid.
-- Failed.
-- Cancelled.
-- Refunded.
-
-Use hosted checkout. Do not store card data.
-
-Payment provider should be abstracted behind an interface such as:
+Payment provider integration must be abstracted behind an interface similar to:
 
 ```csharp
 public interface IPaymentProvider
 {
-    Task<CreateCheckoutSessionResult> CreateCheckoutSessionAsync(CreateCheckoutSessionRequest request, CancellationToken cancellationToken);
-    Task<PaymentWebhookResult> HandleWebhookAsync(PaymentWebhookRequest request, CancellationToken cancellationToken);
-    Task<PaymentStatusResult> GetPaymentStatusAsync(string providerPaymentId, CancellationToken cancellationToken);
+    Task<CreateCheckoutSessionResult> CreateCheckoutSessionAsync(
+        CreateCheckoutSessionRequest request,
+        CancellationToken cancellationToken);
+
+    Task<PaymentWebhookResult> HandleWebhookAsync(
+        PaymentWebhookRequest request,
+        CancellationToken cancellationToken);
+
+    Task<PaymentStatusResult> GetPaymentStatusAsync(
+        string providerPaymentId,
+        CancellationToken cancellationToken);
 }
 ```
 
-Recommended providers for the initial implementation:
-
-- WayForPay or Fondy for Ukraine-focused payments.
-- Stripe Checkout only if the business entity can legally use Stripe.
+Prefer WayForPay or Fondy for Ukraine-focused payments. Stripe Checkout is acceptable only if the business entity can legally use Stripe.
 
 Always verify webhook signatures. Store webhook events and process them idempotently.
 
-### Media
+## Media
 
-- MediaAsset.
-- StorageObjectKey.
-- ContentType.
-
-Recommended object storage: Cloudflare R2.
-
-Reasons:
-
-- S3-compatible API.
-- Good fit for team logos, player photos, tournament documents, and public media.
-- No egress fee model is attractive for public assets.
-- Works well with Cloudflare DNS and CDN.
-
-Alternatives:
-
-- Backblaze B2 for low-cost storage.
-- AWS S3 for mature AWS-native infrastructure.
-- MinIO for local development or self-hosting.
-
-In the database, store only metadata:
+Store only metadata in PostgreSQL:
 
 - Bucket.
 - Object key.
@@ -260,187 +290,58 @@ In the database, store only metadata:
 
 Do not store binary files in PostgreSQL.
 
-### Archive Import
+Preferred object storage: Cloudflare R2. MinIO is acceptable for local development. Use signed URLs for private files if private media is added later.
 
-- ImportJob.
-- ImportFile.
-- ImportRow.
-- ImportValidationError.
-- ImportedTournamentMapping.
+Validate file type, size, and ownership on the server.
+
+## Archive Import
 
 The system must support importing already played tournaments from Excel files.
 
-Recommended import flow:
+MVP import flow:
 
-- Upload `.xlsx`.
-- Parse the file on the backend.
-- Validate teams, matches, scores, dates, and standings.
-- Show preview and validation errors in the UI.
-- Require confirmation before creating archived tournament data.
-- Store import job history.
+1. Upload `.xlsx`.
+2. Parse the file on the backend.
+3. Validate teams, matches, scores, dates, and standings.
+4. Show preview and validation errors in the UI.
+5. Require confirmation before creating archived tournament data.
+6. Store import job history.
 
-For MVP, a fixed Excel template is acceptable. Later, add column mapping for files from different sources.
+A fixed Excel template is acceptable for MVP. Add column mapping later only if real files require it.
 
-## Database Guidance
-
-Use PostgreSQL.
-
-Use UUID primary keys unless there is a strong reason not to.
-
-Use UTC timestamps in storage. Display dates and times in Ukrainian locale and the tournament timezone, usually `Europe/Kyiv`.
-
-Use optimistic concurrency for important aggregates such as Tournament, Match, TeamRegistration, and Payment.
-
-Keep audit history for:
-
-- Match result changes.
-- Payment webhook processing.
-- Registration approval or rejection.
-- Important organizer actions.
-
-Recommended tables:
-
-- users.
-- external_logins.
-- roles.
-- user_roles.
-- tournaments.
-- tournament_settings.
-- tournament_groups.
-- venues.
-- teams.
-- players.
-- team_registrations.
-- matches.
-- match_sets.
-- match_result_audit.
-- standings.
-- payments.
-- payment_webhook_events.
-- media_assets.
-- notifications.
-- news_posts.
-- import_jobs.
-- import_job_rows.
-- import_validation_errors.
+Import must be auditable and repeat-safe. Do not partially create tournament data without a clear import job status.
 
 ## Frontend
 
-Use only web frontend. No mobile app in MVP.
+Use only a web frontend for MVP. Do not build a mobile app.
 
-Recommended stack:
-
-- Next.js.
-- React.
-- TypeScript.
-- Feature-Sliced Design.
-- TanStack Query.
-- React Hook Form.
-- Zod.
-- Tailwind CSS.
-- shadcn/ui.
-- lucide-react.
-- Playwright.
-- Vitest.
-- Testing Library.
-
-### Frontend Architecture
-
-Use Feature-Sliced Design.
-
-Suggested structure:
+Use Feature-Sliced Design:
 
 ```text
 src/
   app/
-    (public)/
-      tournaments/
-      teams/
-    (auth)/
-      login/
-      register/
-    (dashboard)/
-      admin/
-      team/
-      referee/
-
   pages/
-    tournament-list/
-    tournament-overview/
-    tournament-schedule/
-    tournament-standings/
-    match-details/
-    team-details/
-    admin-dashboard/
-    referee-match-control/
-    import-archive/
-
   widgets/
-    public-header/
-    tournament-navigation/
-    tournament-summary/
-    match-calendar/
-    standings-table/
-    match-scoreboard/
-    team-roster/
-    registration-panel/
-    admin-sidebar/
-    import-preview-table/
-
   features/
-    auth-by-provider/
-    submit-team-registration/
-    edit-team-roster/
-    create-tournament/
-    approve-registration/
-    schedule-match/
-    start-match/
-    submit-set-score/
-    confirm-match-result/
-    create-payment-checkout/
-    upload-media/
-    import-archive-excel/
-
   entities/
-    tournament/
-    team/
-    player/
-    match/
-    standing/
-    payment/
-    user/
-    media/
-    import-job/
-
   shared/
-    api/
-    config/
-    ui/
-    lib/
-    types/
 ```
 
-### Frontend Rules
+Frontend rules:
 
 - Use strict TypeScript.
 - Avoid `any` in application and domain-facing code.
-- Generate API types from backend OpenAPI when possible.
+- Generate API types from OpenAPI when possible.
 - Use TanStack Query for server state.
 - Do not store server state in Zustand or Redux.
-- Use React Hook Form and Zod for forms and validation.
+- Use React Hook Form and Zod for forms.
 - Keep business logic out of JSX.
-- Use permission checks instead of direct role checks when possible.
-- Centralize date, time, currency, and status formatting.
+- Use permission checks instead of direct role checks where possible.
+- Centralize date, time, currency, status, role, and validation labels.
 - Build loading, empty, error, disabled, and success states from the start.
-- Build public pages with SEO in mind.
-- Admin pages must not be indexed.
 - Do not implement dark theme in MVP, but keep colors as CSS variables.
 
-### Public SEO Pages
-
-Use Next.js server rendering for public pages where possible.
-
-Important routes:
+Public pages should be server-rendered where practical and SEO-aware:
 
 - `/tournaments`.
 - `/tournaments/[slug]`.
@@ -449,17 +350,13 @@ Important routes:
 - `/tournaments/[slug]/matches/[matchId]`.
 - `/teams/[teamId]`.
 
-Each public page should have:
+Each public page should have a proper title, description, Open Graph metadata, canonical URL, and human-readable slug where applicable.
 
-- Proper title.
-- Description.
-- Open Graph metadata.
-- Canonical URL.
-- Human-readable slug where applicable.
+Admin pages must not be indexed.
 
-### UX Priorities
+## UX Priorities
 
-The product is primarily a working tournament management interface, not a marketing site.
+The product is a working tournament management interface, not a marketing site.
 
 Prioritize:
 
@@ -475,66 +372,41 @@ The referee match control screen must be convenient on a smartphone.
 
 For MVP live scoring, use periodic refetch or manual refresh. Design components so they can later be upgraded to SignalR without rewriting the UI.
 
-## Design Implementation
+Do not invent a landing page unless explicitly requested. The first screen should be useful, usually tournament discovery or the relevant dashboard.
 
-Frontend may be implemented from Figma designs.
-
-When Figma designs are available:
-
-- Extract design tokens for colors, typography, spacing, radius, and shadows.
-- Build reusable components before composing pages.
-- Implement desktop and mobile layouts.
-- Implement important states: hover, focus, disabled, loading, empty, and error.
-- Verify rendered UI against the design using screenshots.
-- Keep UI text in Ukrainian.
-
-Do not invent a landing page unless it is explicitly requested. The first screen should be useful for the product, usually tournament discovery or the relevant dashboard.
-
-## Localization
-
-The MVP supports Ukrainian only.
-
-Even without full i18n, keep common labels centralized:
-
-- Status labels.
-- Role labels.
-- Validation messages.
-- Date and time formatting.
-- Payment labels.
-
-Use 24-hour time.
-
-Use Ukrainian locale formatting.
+Keep UI text in Ukrainian.
 
 ## Security
 
 - Use HTTPS in production.
 - Use secure cookies for auth where applicable.
 - Validate all inputs server-side.
-- Validate file content type and file size.
-- Verify payment webhook signatures.
-- Process payment webhooks idempotently.
 - Protect admin and organizer actions with authorization policies.
+- Prefer permission checks over hard-coded role checks.
 - Log security-relevant actions.
 - Do not expose private object storage keys.
-- Use signed URLs for private files if private media is added later.
+- Verify payment webhook signatures.
+- Process webhooks idempotently.
+- Validate uploaded file content type and size.
 
 ## Testing
 
-Backend:
+Backend tests should cover:
 
-- Unit tests for domain rules.
-- Integration tests for application slices.
-- API tests for important endpoints.
-- Payment webhook tests.
-- Standings calculation tests.
-- Excel import validation tests.
+- Domain rules.
+- Standings calculation.
+- Match result confirmation and audit.
+- Registration approval flow.
+- Payment webhook idempotency and signature handling.
+- Excel import validation.
+- Important API endpoints.
 
-Frontend:
+Frontend tests should cover:
 
-- Component tests for complex widgets.
-- Form validation tests for important forms.
-- Playwright tests for critical user flows.
+- Important forms.
+- Complex widgets.
+- Referee mobile result entry.
+- Critical public pages.
 
 Critical flows:
 
@@ -546,17 +418,7 @@ Critical flows:
 - Recalculate standings.
 - Import archived tournament from Excel.
 
-## Performance
-
-Expected scale: about 1000 total users, not 1000 concurrent users.
-
-Design for simplicity:
-
-- One backend application instance is acceptable for MVP.
-- PostgreSQL can handle the expected load easily.
-- Add Redis only when there is a clear need.
-- Use pagination for lists.
-- Add indexes for tournament slug, match dates, team registrations, payment provider IDs, and public lookup fields.
+Run relevant tests before considering a feature done. If tests cannot be run, say why.
 
 ## Deployment
 
@@ -570,31 +432,20 @@ Recommended MVP infrastructure:
 - Daily database backups.
 - Offsite backup storage.
 
-Use Docker if it simplifies deployment.
+Use Docker if it simplifies local development and deployment. Avoid adding Redis, message brokers, separate workers, or observability stacks until there is a clear need.
 
-## Coding Standards
-
-- Prefer clarity over clever abstractions.
-- Keep changes scoped to the current feature.
-- Keep domain rules in domain/application code, not controllers.
-- Keep controllers or endpoints thin.
-- Use vertical slices for use cases.
-- Add abstractions only when they reduce real coupling or duplication.
-- Do not create generic repositories unless the codebase already uses them consistently.
-- Prefer explicit names over ambiguous short names.
-- Use cancellation tokens in async backend operations.
-- Avoid leaking infrastructure concerns into domain models.
-
-## Definition of Done
+## Definition Of Done
 
 A feature is done when:
 
 - It satisfies the user-facing scenario.
+- It respects module boundaries.
 - It has server-side validation.
 - It has authorization where required.
-- It handles loading, empty, error, and success states in the UI.
-- It has relevant tests for the risk level.
+- It handles loading, empty, error, disabled, and success states in the UI.
+- It has relevant tests for its risk level.
 - Public pages are SEO-aware when applicable.
 - Mobile behavior is checked for referee-facing flows.
-- Payment or import features have auditability and idempotency where needed.
+- Payment and import features have auditability and idempotency where needed.
+- `dotnet build` and relevant tests pass.
 
