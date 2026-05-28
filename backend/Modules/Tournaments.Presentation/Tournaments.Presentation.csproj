@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\Shared\Core\Core.csproj" />
+      <ProjectReference Include="..\..\Shared\SharedKernel\SharedKernel.csproj" />
+      <ProjectReference Include="..\Tournaments.Application\Tournaments.Application.csproj" />
+      <ProjectReference Include="..\Tournaments.Contracts\Tournaments.Contracts.csproj" />
+      <ProjectReference Include="..\Tournaments.Infrastructure\Tournaments.Infrastructure.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    </ItemGroup>
+
+</Project>

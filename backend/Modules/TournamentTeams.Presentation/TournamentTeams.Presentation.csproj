@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\SharedKernel\SharedKernel.csproj" />
+    <ProjectReference Include="..\TournamentTeams.Contracts\TournamentTeams.Contracts.csproj" />
+    <ProjectReference Include="..\TournamentTeams.Domain\TournamentTeams.Domain.csproj" />
+    <ProjectReference Include="..\TournamentTeams.Infrastructure\TournamentTeams.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
