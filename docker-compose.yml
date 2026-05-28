@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: volleymanager-postgres
+    environment:
+      POSTGRES_DB: volley_manager_dev
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - volleymanager_postgres_data_v18:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d volley_manager_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: volleymanager-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__VolleyManager: Host=postgres;Port=5432;Database=volley_manager_dev;Username=postgres;Password=postgres;GSS Encryption Mode=Disable
+    ports:
+      - "5080:8080"
+
+volumes:
+  volleymanager_postgres_data_v18:

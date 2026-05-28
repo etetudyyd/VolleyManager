@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\Core\Core.csproj" />
+    <ProjectReference Include="..\..\Shared\SharedKernel\SharedKernel.csproj" />
+    <ProjectReference Include="..\Players.Application\Players.Application.csproj" />
+    <ProjectReference Include="..\Players.Contracts\Players.Contracts.csproj" />
+    <ProjectReference Include="..\Players.Infrastructure\Players.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

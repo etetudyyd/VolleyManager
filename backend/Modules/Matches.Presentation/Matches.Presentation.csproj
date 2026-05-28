@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\SharedKernel\SharedKernel.csproj" />
+    <ProjectReference Include="..\Matches.Contracts\Matches.Contracts.csproj" />
+    <ProjectReference Include="..\Matches.Domain\Matches.Domain.csproj" />
+    <ProjectReference Include="..\Matches.Infrastructure\Matches.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+namespace Matches.Contracts.Responses;
+
+public sealed record MatchResponse(
+    Guid Id,
+    Guid TournamentId,
+    Guid HomeTournamentTeamId,
+    Guid AwayTournamentTeamId,
+    DateTimeOffset? ScheduledAt,
+    string? Court,
+    string Status,
+    int HomeSetsWon,
+    int AwaySetsWon,
+    Guid? WinnerTournamentTeamId);

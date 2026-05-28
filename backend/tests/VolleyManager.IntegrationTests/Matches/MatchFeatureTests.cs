@@ -1,0 +1,99 @@
+using System.Net;
+using System.Net.Http.Json;
+using Matches.Contracts.Requests;
+using Matches.Contracts.Responses;
+using Microsoft.EntityFrameworkCore;
+using SharedKernel;
+using VolleyManager.IntegrationTests.Infrastructure;
+
+namespace VolleyManager.IntegrationTests.Matches;
+
+public sealed class MatchFeatureTests : VolleyManagerBaseTests
+{
+    public MatchFeatureTests(VolleyManagerTestWebFactory factory)
+        : base(factory)
+    {
+    }
+
+    [Fact]
+    public async Task CreateMatch_WithValidRequest_CreatesMatch()
+    {
+        (Guid tournamentId, Guid homeTeamId, Guid awayTeamId) = await CreateMatchTeams();
+        CreateMatchRequest request = new(tournamentId, homeTeamId, awayTeamId, DateTimeOffset.UtcNow.AddDays(1), "Court 1");
+
+        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/matches", request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Envelope<MatchResponse> envelope = await ReadEnvelope<MatchResponse>(response);
+        Assert.NotNull(envelope.Result);
+        Assert.Equal(homeTeamId, envelope.Result.HomeTournamentTeamId);
+        Assert.Equal(awayTeamId, envelope.Result.AwayTournamentTeamId);
+        Assert.Equal("Scheduled", envelope.Result.Status);
+    }
+
+    [Fact]
+    public async Task GetMatches_WithTournamentFilter_ReturnsOnlyTournamentMatches()
+    {
+        (Guid targetTournamentId, Guid homeTeamId, Guid awayTeamId) = await CreateMatchTeams();
+        (Guid anotherTournamentId, Guid anotherHomeId, Guid anotherAwayId) = await CreateMatchTeams("Another Tournament");
+        await Client.PostAsJsonAsync("/api/matches", new CreateMatchRequest(targetTournamentId, homeTeamId, awayTeamId, null, "A"));
+        await Client.PostAsJsonAsync("/api/matches", new CreateMatchRequest(anotherTournamentId, anotherHomeId, anotherAwayId, null, "B"));
+
+        HttpResponseMessage response = await Client.GetAsync($"/api/matches?tournamentId={targetTournamentId}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Envelope<GetMatchesResponse> envelope = await ReadEnvelope<GetMatchesResponse>(response);
+        Assert.NotNull(envelope.Result);
+        Assert.Single(envelope.Result.Items);
+        Assert.Equal(targetTournamentId, envelope.Result.Items.Single().TournamentId);
+    }
+
+    [Fact]
+    public async Task UpdateMatchScore_WithValidScore_CompletesMatch()
+    {
+        (Guid tournamentId, Guid homeTeamId, Guid awayTeamId) = await CreateMatchTeams();
+        HttpResponseMessage createResponse = await Client.PostAsJsonAsync(
+            "/api/matches",
+            new CreateMatchRequest(tournamentId, homeTeamId, awayTeamId, null, "A"));
+        Envelope<MatchResponse> createdEnvelope = await ReadEnvelope<MatchResponse>(createResponse);
+        Assert.NotNull(createdEnvelope.Result);
+
+        UpdateMatchScoreRequest request = new(
+        [
+            new MatchSetRequest(1, 25, 20),
+            new MatchSetRequest(2, 25, 21),
+        ]);
+
+        HttpResponseMessage response = await Client.PutAsJsonAsync($"/api/matches/{createdEnvelope.Result.Id}/score", request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Envelope<MatchResponse> envelope = await ReadEnvelope<MatchResponse>(response);
+        Assert.NotNull(envelope.Result);
+        Assert.Equal("Completed", envelope.Result.Status);
+        Assert.Equal(2, envelope.Result.HomeSetsWon);
+        Assert.Equal(0, envelope.Result.AwaySetsWon);
+        Assert.Equal(homeTeamId, envelope.Result.WinnerTournamentTeamId);
+
+        int setCount = await ExecuteInMatchesDb(async dbContext =>
+            await dbContext.MatchSets.CountAsync(set => set.MatchId == createdEnvelope.Result.Id));
+        Assert.Equal(2, setCount);
+    }
+
+    [Fact]
+    public async Task UpdateMatchScore_WithMissingMatch_ReturnsNotFound()
+    {
+        UpdateMatchScoreRequest request = new([new MatchSetRequest(1, 25, 20)]);
+
+        HttpResponseMessage response = await Client.PutAsJsonAsync($"/api/matches/{Guid.CreateVersion7()}/score", request);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    private async Task<(Guid TournamentId, Guid HomeTeamId, Guid AwayTeamId)> CreateMatchTeams(string tournamentTitle = "Tournament")
+    {
+        Guid tournamentId = await CreateTournamentValid(tournamentTitle);
+        Guid homeTeamId = await CreateTournamentTeamValid(tournamentId, $"{tournamentTitle} Home");
+        Guid awayTeamId = await CreateTournamentTeamValid(tournamentId, $"{tournamentTitle} Away");
+        return (tournamentId, homeTeamId, awayTeamId);
+    }
+}

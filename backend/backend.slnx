@@ -1,14 +1,41 @@
 <Solution>
-  <Folder Name="/App/">
-    <Project Path="App/VolleyManager.Api/VolleyManager.Api.csproj" />
+  <Folder Name="/src/">
+    <Project Path="src/VolleyManager.Api/VolleyManager.Api.csproj" />
   </Folder>
-  <Folder Name="/Modules/">
-    <Project Path="Modules/Tournaments/Tournaments.csproj" />
+  <Folder Name="/Modules/" />
+  <Folder Name="/Modules/Matches/">
+    <Project Path="Modules/Matches.Contracts/Matches.Contracts.csproj" />
+    <Project Path="Modules/Matches.Domain/Matches.Domain.csproj" />
+    <Project Path="Modules/Matches.Infrastructure/Matches.Infrastructure.csproj" />
+    <Project Path="Modules/Matches.Presentation/Matches.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Players/">
+    <Project Path="Modules/Players.Application/Players.Application.csproj" />
+    <Project Path="Modules/Players.Contracts/Players.Contracts.csproj" />
+    <Project Path="Modules/Players.Domain/Players.Domain.csproj" />
+    <Project Path="Modules/Players.Infrastructure/Players.Infrastructure.csproj" />
+    <Project Path="Modules/Players.Presentation/Players.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Tournaments/">
+    <Project Path="Modules/Tournaments.Application/Tournaments.Application.csproj" />
+    <Project Path="Modules/Tournaments.Contracts/Tournaments.Contracts.csproj" />
+    <Project Path="Modules/Tournaments.Domain/Tournaments.Domain.csproj" />
+    <Project Path="Modules/Tournaments.Infrastructure/Tournaments.Infrastructure.csproj" />
+    <Project Path="Modules/Tournaments.Presentation/Tournaments.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/Modules/TournamentTeams/">
+    <Project Path="Modules/TournamentTeams.Contracts/TournamentTeams.Contracts.csproj" />
+    <Project Path="Modules/TournamentTeams.Domain/TournamentTeams.Domain.csproj" />
+    <Project Path="Modules/TournamentTeams.Infrastructure/TournamentTeams.Infrastructure.csproj" />
+    <Project Path="Modules/TournamentTeams.Presentation/TournamentTeams.Presentation.csproj" />
   </Folder>
   <Folder Name="/Shared/">
     <Project Path="Shared/Core/Core.csproj" />
     <Project Path="Shared/Framework/Framework.csproj" />
     <Project Path="Shared/SharedKernel/SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VolleyManager.IntegrationTests/VolleyManager.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path="Directory.Build.props" />
