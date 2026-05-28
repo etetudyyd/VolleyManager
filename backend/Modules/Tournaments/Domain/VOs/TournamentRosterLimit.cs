@@ -13,9 +13,9 @@ public readonly record struct TournamentRosterLimit
     public int Value { get; }
 
     public static Result<TournamentRosterLimit, Error> Create(int value) =>
-        value > 0
+        value is >= 5 and <= 11
             ? new TournamentRosterLimit(value)
-            : Error.Validation("tournament.maxPlayersPerTeam.invalid", "Max players per team must be greater than zero.", "maxPlayersPerTeam");
+            : Error.Validation("tournament.playersPerTeamValid.invalid", "Players per team must be greater than 5 and less then 11.", "PlayersPerTeam");
 
     public static TournamentRosterLimit FromDatabase(int value) => new(value);
 }

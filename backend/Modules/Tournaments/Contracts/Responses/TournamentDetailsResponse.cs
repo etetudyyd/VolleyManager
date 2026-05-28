@@ -10,10 +10,11 @@ public sealed record TournamentDetailsResponse
     public DateTimeOffset StartsAt { get; init; }
     public DateTimeOffset EndsAt { get; init; }
     public DateTimeOffset RegistrationDeadline { get; init; }
-    public string TimeZone { get; init; } = string.Empty;
     public int MaxTeams { get; init; }
     public int MaxPlayersPerTeam { get; init; }
+    
+    public int MaxGroupsPerTeam { get; init; }
+    public string TournamentType { get; init; } = string.Empty;
     public decimal RegistrationFee { get; init; }
-    public string Currency { get; init; } = string.Empty;
 }
 

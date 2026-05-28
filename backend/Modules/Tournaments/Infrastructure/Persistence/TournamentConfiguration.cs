@@ -57,32 +57,30 @@ public sealed class TournamentConfiguration : IEntityTypeConfiguration<Tournamen
             .HasColumnName("registration_deadline")
             .IsRequired();
 
-        builder.Property(tournament => tournament.TimeZone)
-            .HasConversion(timeZone => timeZone.Value, value => TournamentTimeZone.FromDatabase(value))
-            .HasColumnName("timezone")
-            .HasMaxLength(TournamentTimeZone.MAX_LENGTH)
-            .IsRequired();
-
-        builder.Property(tournament => tournament.MaxTeams)
+        builder.Property(tournament => tournament.AmountOfTeamsValid)
             .HasConversion(maxTeams => maxTeams.Value, value => TournamentTeamLimit.FromDatabase(value))
             .HasColumnName("max_teams")
             .IsRequired();
 
-        builder.Property(tournament => tournament.MaxPlayersPerTeam)
+        builder.Property(tournament => tournament.PlayersPerTeamValid)
             .HasConversion(maxPlayers => maxPlayers.Value, value => TournamentRosterLimit.FromDatabase(value))
             .HasColumnName("max_players_per_team")
+            .IsRequired();
+        
+        builder.Property(tournament => tournament.GroupsPerTeamValid)
+            .HasConversion(maxGroups => maxGroups.Value, value => TournamentGroupsLimit.FromDatabase(value))
+            .HasColumnName("max_groups_per_team")
+            .IsRequired();
+        
+        builder.Property(tournament => tournament.TournamentType)
+            .HasConversion(tournamentType => tournamentType.Value, value => TournamentType.FromDatabase(value))
+            .HasColumnName("tournament_type")
             .IsRequired();
 
         builder.Property(tournament => tournament.RegistrationFee)
             .HasConversion(fee => fee.Value, value => RegistrationFee.FromDatabase(value))
             .HasColumnName("registration_fee")
             .HasPrecision(12, 2)
-            .IsRequired();
-
-        builder.Property(tournament => tournament.Currency)
-            .HasConversion(currency => currency.Value, value => Currency.FromDatabase(value))
-            .HasColumnName("currency")
-            .HasMaxLength(Currency.LENGTH)
             .IsRequired();
 
         builder.Property(tournament => tournament.CreatedAt)

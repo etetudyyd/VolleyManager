@@ -55,11 +55,11 @@ public sealed class GetTournamentDetailsHandler
                     StartsAt = t.StartsAt,
                     EndsAt = t.EndsAt,
                     RegistrationDeadline = t.RegistrationDeadline,
-                    TimeZone = t.TimeZone.Value,
-                    MaxTeams = t.MaxTeams.Value,
-                    MaxPlayersPerTeam = t.MaxPlayersPerTeam.Value,
+                    MaxTeams = t.AmountOfTeamsValid.Value,
+                    MaxPlayersPerTeam = t.PlayersPerTeamValid.Value,
+                    MaxGroupsPerTeam = t.GroupsPerTeamValid.Value,
+                    TournamentType = t.TournamentType.Value,
                     RegistrationFee = t.RegistrationFee.Value,
-                    Currency = t.Currency.Value,
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 

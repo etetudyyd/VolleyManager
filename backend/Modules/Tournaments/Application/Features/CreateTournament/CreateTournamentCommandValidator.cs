@@ -20,19 +20,25 @@ public sealed class CreateTournamentCommandValidator : AbstractValidator<CreateT
             .LessThan(command => command.StartsAt)
             .WithError(TournamentErrors.RegistrationDeadlineIsInvalid);
 
-        RuleFor(command => command.TimeZone)
-            .MustBeValueObject(TournamentTimeZone.Create);
-
         RuleFor(command => command.MaxTeams)
             .MustBeValueObject(TournamentTeamLimit.Create);
 
         RuleFor(command => command.MaxPlayersPerTeam)
             .MustBeValueObject(TournamentRosterLimit.Create);
 
+        RuleFor(command => command.MaxGroupsPerTeam)
+            .MustBeValueObject(TournamentGroupsLimit.Create);
+
+        RuleFor(command => command.TournamentType)
+            .MustBeValueObject(TournamentType.Create);
+
         RuleFor(command => command.RegistrationFee)
             .MustBeValueObject(RegistrationFee.Create);
 
-        RuleFor(command => command.Currency)
-            .MustBeValueObject(Currency.Create);
+        RuleFor(command => command.MaxGroupsPerTeam)
+            .MustBeValueObject(TournamentGroupsLimit.Create);
+
+        RuleFor(command => command.TournamentType)
+            .MustBeValueObject(TournamentType.Create);
     }
 }

@@ -13,12 +13,12 @@ public sealed record CreateTournamentRequest(
     [property: JsonRequired]
     DateTimeOffset RegistrationDeadline,
     [property: JsonRequired]
-    string TimeZone,
-    [property: JsonRequired]
     int MaxTeams,
     [property: JsonRequired]
     int MaxPlayersPerTeam,
     [property: JsonRequired]
-    decimal RegistrationFee,
+    int MaxGroupsPerTeam,
     [property: JsonRequired]
-    string Currency);
+    string TournamentType,
+    [property: JsonRequired]
+    decimal RegistrationFee);
