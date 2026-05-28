@@ -12,10 +12,14 @@ public readonly record struct TournamentTeamLimit
 
     public int Value { get; }
 
-    public static Result<TournamentTeamLimit, Error> Create(int value) =>
-        value > 0
-            ? new TournamentTeamLimit(value)
-            : Error.Validation("tournament.maxTeams.invalid", "Max teams must be greater than zero.", "maxTeams");
+    public static Result<TournamentTeamLimit, Error> Create(int value)
+    {
+        if(value < 4)
+            return Error.Validation("tournament.Teams.invalid", "Min teams must be greater than 4.", "Teams");
+
+        return new TournamentTeamLimit(value);
+    }
+       
 
     public static TournamentTeamLimit FromDatabase(int value) => new(value);
 }

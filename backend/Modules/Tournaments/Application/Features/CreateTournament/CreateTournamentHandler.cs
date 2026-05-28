@@ -6,7 +6,6 @@ using FluentValidation;
 using Microsoft.Extensions.Logging;
 using SharedKernel;
 using Tournaments.Application.Abstractions;
-using Tournaments.Contracts;
 using Tournaments.Contracts.Responses;
 using Tournaments.Domain;
 
@@ -62,11 +61,11 @@ public sealed class CreateTournamentHandler
             command.StartsAt,
             command.EndsAt,
             command.RegistrationDeadline,
-            command.TimeZone,
             command.MaxTeams,
             command.MaxPlayersPerTeam,
+            command.MaxGroupsPerTeam,
+            command.TournamentType,
             command.RegistrationFee,
-            command.Currency,
             _timeProvider);
 
         if (isFailure)

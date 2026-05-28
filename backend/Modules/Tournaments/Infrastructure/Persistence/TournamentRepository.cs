@@ -58,6 +58,7 @@ public sealed class TournamentRepository : ITournamentRepository
     {
         Tournament? tournament = await _dbContext.Tournaments.FirstOrDefaultAsync(predicate, cancellationToken);
 
-        return tournament ?? (Result<Tournament, Error>)GeneralErrors.NotFound();
+        return tournament
+               ?? (Result<Tournament, Error>)GeneralErrors.NotFound();
     }
 }

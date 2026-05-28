@@ -13,16 +13,16 @@ public sealed class Tournament
     private Tournament(
         Guid id,
         TournamentTitle title,
-        VOs.TournamentSlug slug,
+        TournamentSlug slug,
         string? description,
         DateTimeOffset startsAt,
         DateTimeOffset endsAt,
         DateTimeOffset registrationDeadline,
-        TournamentTimeZone timeZone,
-        TournamentTeamLimit maxTeams,
-        TournamentRosterLimit maxPlayersPerTeam,
+        TournamentTeamLimit amountOfTeamsValid,
+        TournamentRosterLimit playersPerTeamValid,
+        TournamentGroupsLimit groupsPerTeamValid,
+        TournamentType tournamentType,
         RegistrationFee registrationFee,
-        Currency currency,
         DateTimeOffset createdAt)
     {
         Id = id;
@@ -32,11 +32,11 @@ public sealed class Tournament
         StartsAt = startsAt;
         EndsAt = endsAt;
         RegistrationDeadline = registrationDeadline;
-        TimeZone = timeZone;
-        MaxTeams = maxTeams;
-        MaxPlayersPerTeam = maxPlayersPerTeam;
+        AmountOfTeamsValid = amountOfTeamsValid;
+        PlayersPerTeamValid = playersPerTeamValid;
+        GroupsPerTeamValid = groupsPerTeamValid;
+        TournamentType = tournamentType;
         RegistrationFee = registrationFee;
-        Currency = currency;
         Status = TournamentStatus.Draft;
         CreatedAt = createdAt;
         UpdatedAt = createdAt;
@@ -46,7 +46,7 @@ public sealed class Tournament
 
     public TournamentTitle Title { get; private set; }
 
-    public VOs.TournamentSlug Slug { get; private set; }
+    public TournamentSlug Slug { get; private set; }
 
     public string? Description { get; private set; }
 
@@ -58,15 +58,15 @@ public sealed class Tournament
 
     public DateTimeOffset RegistrationDeadline { get; private set; }
 
-    public TournamentTimeZone TimeZone { get; private set; }
+    public TournamentTeamLimit AmountOfTeamsValid { get; private set; }
 
-    public TournamentTeamLimit MaxTeams { get; private set; }
-
-    public TournamentRosterLimit MaxPlayersPerTeam { get; private set; }
+    public TournamentRosterLimit PlayersPerTeamValid { get; private set; }
+    
+    public TournamentGroupsLimit GroupsPerTeamValid { get; private set; }
+    
+    public TournamentType TournamentType { get; private set; }
 
     public RegistrationFee RegistrationFee { get; private set; }
-
-    public Currency Currency { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -80,15 +80,13 @@ public sealed class Tournament
         DateTimeOffset startsAt,
         DateTimeOffset endsAt,
         DateTimeOffset registrationDeadline,
-        string timeZone,
         int maxTeams,
         int maxPlayersPerTeam,
+        int maxGroupsPerTeam,
+        string tournamentType,
         decimal registrationFee,
-        string currency,
         TimeProvider timeProvider)
     {
-        ArgumentNullException.ThrowIfNull(timeProvider);
-
         Result<TournamentTitle, Error> titleResult = TournamentTitle.Create(title);
         if (titleResult.IsFailure)
         {
@@ -105,12 +103,6 @@ public sealed class Tournament
             return TournamentErrors.RegistrationDeadlineIsInvalid;
         }
 
-        Result<TournamentTimeZone, Error> timeZoneResult = TournamentTimeZone.Create(timeZone);
-        if (timeZoneResult.IsFailure)
-        {
-            return timeZoneResult.Error;
-        }
-
         Result<TournamentTeamLimit, Error> maxTeamsResult = TournamentTeamLimit.Create(maxTeams);
         if (maxTeamsResult.IsFailure)
         {
@@ -122,6 +114,18 @@ public sealed class Tournament
         {
             return maxPlayersPerTeamResult.Error;
         }
+        
+        Result<TournamentGroupsLimit, Error> groupsPerTeamValidResult = TournamentGroupsLimit.Create(maxGroupsPerTeam);
+        if (groupsPerTeamValidResult.IsFailure)
+        {
+            return groupsPerTeamValidResult.Error;
+        }
+
+        Result<TournamentType, Error> tournamentTypeResult = TournamentType.Create(tournamentType);
+        if (tournamentTypeResult.IsFailure)
+        {
+            return tournamentTypeResult.Error;
+        }
 
         Result<RegistrationFee, Error> registrationFeeResult = RegistrationFee.Create(registrationFee);
         if (registrationFeeResult.IsFailure)
@@ -129,13 +133,7 @@ public sealed class Tournament
             return registrationFeeResult.Error;
         }
 
-        Result<Currency, Error> currencyResult = Currency.Create(currency);
-        if (currencyResult.IsFailure)
-        {
-            return currencyResult.Error;
-        }
-
-        Result<VOs.TournamentSlug, Error> slugResult = VOs.TournamentSlug.FromTitle(titleResult.Value);
+        Result<TournamentSlug, Error> slugResult = TournamentSlug.FromTitle(titleResult.Value);
         if (slugResult.IsFailure)
         {
             return slugResult.Error;
@@ -149,11 +147,11 @@ public sealed class Tournament
             startsAt.ToUniversalTime(),
             endsAt.ToUniversalTime(),
             registrationDeadline.ToUniversalTime(),
-            timeZoneResult.Value,
             maxTeamsResult.Value,
             maxPlayersPerTeamResult.Value,
+            groupsPerTeamValidResult.Value,
+            tournamentTypeResult.Value,
             registrationFeeResult.Value,
-            currencyResult.Value,
             timeProvider.GetUtcNow());
     }
 
@@ -175,3 +173,31 @@ public enum TournamentStatus
     Completed = 4,
     Archived = 5,
 }
+
+public static class TournamentErrors
+{
+    public static Error TitleIsRequired =>
+        Error.Validation("tournament.title.required", "Tournament title is required.", "title");
+
+    public static Error DatesAreInvalid =>
+        Error.Validation("tournament.dates.invalid", "Tournament start date must be earlier than end date.");
+
+    public static Error RegistrationDeadlineIsInvalid =>
+        Error.Validation("tournament.registrationDeadline.invalid", "Registration deadline must be earlier than tournament start date.", "registrationDeadline");
+
+    public static Error TeamLimitsAreInvalid =>
+        Error.Validation("tournament.teamLimits.invalid", "Tournament team and roster limits must be positive.");
+
+    public static Error TournamentTypeIsInvalid =>
+        Error.Validation("tournament.tournamentType.invalid", "Tournament type is invalid.");
+
+    public static Error RegistrationFeeIsInvalid =>
+        Error.Validation("tournament.registrationFee.invalid", "Registration fee is invalid.");
+
+    public static Error NotFound(string slug) =>
+        Error.NotFound("tournament.notFound", $"Tournament with slug '{slug}' was not found.", "slug");
+
+    public static Error SlugConflict(string slug) =>
+        Error.Conflict("tournament.slug.conflict", $"Tournament slug '{slug}' is already used.", "slug");
+}
+
