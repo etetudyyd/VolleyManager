@@ -12,6 +12,7 @@ using Respawn;
 using Testcontainers.PostgreSql;
 using TournamentTeams.Infrastructure.Persistence;
 using Tournaments.Infrastructure.Persistence;
+using VolleyManager.Api;
 
 namespace VolleyManager.IntegrationTests.Infrastructure;
 

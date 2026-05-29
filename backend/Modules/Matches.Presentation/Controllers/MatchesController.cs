@@ -22,17 +22,30 @@ public sealed class MatchesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] Guid? tournamentId, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll(
+        [FromQuery] GetMatchesRequest request,
+        CancellationToken cancellationToken)
     {
+        int normalizedPage = Math.Max(1, request.Page ?? PaginationConstants.DEFAULT_PAGE);
+        int normalizedPageSize = NormalizePageSize(request.PageSize);
         IQueryable<Match> query = _dbContext.Matches.AsNoTracking();
 
-        if (tournamentId is not null)
+        if (request.TournamentId is not null)
         {
-            query = query.Where(match => match.TournamentId == tournamentId);
+            query = query.Where(match => match.TournamentId == request.TournamentId);
         }
 
-        MatchResponse[] items = await query
-            .OrderBy(match => match.ScheduledAt)
+        if (!string.IsNullOrWhiteSpace(request.Status)
+            && Enum.TryParse(request.Status.Trim(), ignoreCase: true, out MatchStatus status))
+        {
+            query = query.Where(match => match.Status == status);
+        }
+
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        query = ApplySorting(query, request.SortBy, request.SortDirection);
+
+        List<MatchResponse> items = await query
             .Select(match => new MatchResponse(
                 match.Id,
                 match.TournamentId,
@@ -44,10 +57,17 @@ public sealed class MatchesController : ControllerBase
                 match.HomeSetsWon,
                 match.AwaySetsWon,
                 match.WinnerTournamentTeamId))
-            .Take(100)
-            .ToArrayAsync(cancellationToken);
+            .Skip((normalizedPage - 1) * normalizedPageSize)
+            .Take(normalizedPageSize)
+            .ToListAsync(cancellationToken);
 
-        return Ok(Envelope<GetMatchesResponse>.Ok(new GetMatchesResponse(items)));
+        PaginationResponse<MatchResponse> response = new(
+            items,
+            totalCount,
+            normalizedPage,
+            normalizedPageSize);
+
+        return Ok(Envelope<PaginationResponse<MatchResponse>>.Ok(response));
     }
 
     [HttpPost]
@@ -109,4 +129,31 @@ public sealed class MatchesController : ControllerBase
             match.HomeSetsWon,
             match.AwaySetsWon,
             match.WinnerTournamentTeamId);
+
+    private static IQueryable<Match> ApplySorting(
+        IQueryable<Match> query,
+        string sortBy,
+        string sortDirection)
+    {
+        bool isDescending = sortDirection.Equals("desc", StringComparison.OrdinalIgnoreCase);
+
+        return sortBy.ToLowerInvariant() switch
+        {
+            "court" => isDescending
+                ? query.OrderByDescending(match => match.Court)
+                : query.OrderBy(match => match.Court),
+            "status" => isDescending
+                ? query.OrderByDescending(match => match.Status)
+                : query.OrderBy(match => match.Status),
+            _ => isDescending
+                ? query.OrderByDescending(match => match.ScheduledAt)
+                : query.OrderBy(match => match.ScheduledAt),
+        };
+    }
+
+    private static int NormalizePageSize(int? pageSize)
+    {
+        int value = pageSize ?? PaginationConstants.DEFAULT_PAGE_SIZE;
+        return value <= 0 ? PaginationConstants.DEFAULT_PAGE_SIZE : Math.Min(value, PaginationConstants.MAX_PAGE_SIZE);
+    }
 }

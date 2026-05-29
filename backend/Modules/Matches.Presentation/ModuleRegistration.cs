@@ -3,7 +3,7 @@ using Matches.Presentation.Controllers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Matches;
+namespace Matches.Presentation;
 
 public static class ModuleRegistration
 {

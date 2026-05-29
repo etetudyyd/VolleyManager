@@ -3,9 +3,8 @@ using CSharpFunctionalExtensions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SharedKernel;
-using Tournaments.Application.Features.CreateTournament;
-using Tournaments.Application.Features.GetTournamentDetails;
-using Tournaments.Application.Features.GetTournaments;
+using Tournaments.Application.Features.Queries;
+using Tournaments.Application.Features.UseCases;
 using Tournaments.Contracts.Requests;
 using Tournaments.Contracts.Responses;
 
@@ -33,14 +32,16 @@ public sealed class TournamentsController : ControllerBase
     }
 
     [HttpGet]
-    [ProducesResponseType(typeof(Envelope<GetTournamentsResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Envelope<PaginationResponse<TournamentListItemResponse>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(
-        [FromServices] IQueryHandler<GetTournamentsResponse, GetTournamentsQuery> handler,
+        [FromQuery] GetTournamentsRequest request,
+        [FromServices] IQueryHandler<PaginationResponse<TournamentListItemResponse>, GetTournamentsQuery> handler,
         CancellationToken cancellationToken)
     {
-        GetTournamentsResponse response = await handler.Handle(new GetTournamentsQuery(), cancellationToken);
+        PaginationResponse<TournamentListItemResponse> response =
+            await handler.Handle(new GetTournamentsQuery(request), cancellationToken);
 
-        return Ok(Envelope<GetTournamentsResponse>.Ok(response));
+        return Ok(Envelope<PaginationResponse<TournamentListItemResponse>>.Ok(response));
     }
 
     [HttpGet("{slug}")]

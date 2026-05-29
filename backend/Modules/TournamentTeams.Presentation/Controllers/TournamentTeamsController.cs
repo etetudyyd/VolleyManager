@@ -22,22 +22,47 @@ public sealed class TournamentTeamsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] Guid? tournamentId, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll(
+        [FromQuery] GetTournamentTeamsRequest request,
+        CancellationToken cancellationToken)
     {
+        int normalizedPage = Math.Max(1, request.Page ?? PaginationConstants.DEFAULT_PAGE);
+        int normalizedPageSize = NormalizePageSize(request.PageSize);
         IQueryable<TournamentTeam> query = _dbContext.TournamentTeams.AsNoTracking();
 
-        if (tournamentId is not null)
+        if (request.TournamentId is not null)
         {
-            query = query.Where(team => team.TournamentId == tournamentId);
+            query = query.Where(team => team.TournamentId == request.TournamentId);
         }
 
-        TournamentTeamResponse[] items = await query
-            .OrderBy(team => team.Name)
-            .Select(team => new TournamentTeamResponse(team.Id, team.TournamentId, team.Name, team.CaptainPlayerId, team.Status.ToString()))
-            .Take(100)
-            .ToArrayAsync(cancellationToken);
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            query = query.Where(team => EF.Functions.ILike(team.Name, $"%{request.Search}%"));
+        }
 
-        return Ok(Envelope<GetTournamentTeamsResponse>.Ok(new GetTournamentTeamsResponse(items)));
+        if (!string.IsNullOrWhiteSpace(request.Status)
+            && Enum.TryParse(request.Status.Trim(), ignoreCase: true, out TournamentTeamStatus status))
+        {
+            query = query.Where(team => team.Status == status);
+        }
+
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        query = ApplySorting(query, request.SortBy, request.SortDirection);
+
+        List<TournamentTeamResponse> items = await query
+            .Select(team => new TournamentTeamResponse(team.Id, team.TournamentId, team.Name, team.CaptainPlayerId, team.Status.ToString()))
+            .Skip((normalizedPage - 1) * normalizedPageSize)
+            .Take(normalizedPageSize)
+            .ToListAsync(cancellationToken);
+
+        PaginationResponse<TournamentTeamResponse> response = new(
+            items,
+            totalCount,
+            normalizedPage,
+            normalizedPageSize);
+
+        return Ok(Envelope<PaginationResponse<TournamentTeamResponse>>.Ok(response));
     }
 
     [HttpPost]
@@ -80,5 +105,29 @@ public sealed class TournamentTeamsController : ControllerBase
 
         TournamentTeamPlayer player = result.Value;
         return Ok(Envelope<TournamentTeamPlayerResponse>.Ok(new TournamentTeamPlayerResponse(player.Id, player.TournamentId, player.TournamentTeamId, player.PlayerId, player.IsCaptain)));
+    }
+
+    private static IQueryable<TournamentTeam> ApplySorting(
+        IQueryable<TournamentTeam> query,
+        string sortBy,
+        string sortDirection)
+    {
+        bool isDescending = sortDirection.Equals("desc", StringComparison.OrdinalIgnoreCase);
+
+        return sortBy.ToLowerInvariant() switch
+        {
+            "status" => isDescending
+                ? query.OrderByDescending(team => team.Status)
+                : query.OrderBy(team => team.Status),
+            _ => isDescending
+                ? query.OrderByDescending(team => team.Name)
+                : query.OrderBy(team => team.Name),
+        };
+    }
+
+    private static int NormalizePageSize(int? pageSize)
+    {
+        int value = pageSize ?? PaginationConstants.DEFAULT_PAGE_SIZE;
+        return value <= 0 ? PaginationConstants.DEFAULT_PAGE_SIZE : Math.Min(value, PaginationConstants.MAX_PAGE_SIZE);
     }
 }

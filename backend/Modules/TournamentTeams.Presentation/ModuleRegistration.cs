@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TournamentTeams.Infrastructure;
 using TournamentTeams.Presentation.Controllers;
 
-namespace TournamentTeams;
+namespace TournamentTeams.Presentation;
 
 public static class ModuleRegistration
 {

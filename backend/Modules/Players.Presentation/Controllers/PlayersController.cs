@@ -2,11 +2,8 @@ using Core.Abstractions;
 using CSharpFunctionalExtensions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Players.Application.Features.CreatePlayer;
-using Players.Application.Features.DeletePlayer;
-using Players.Application.Features.GetPlayerDetails;
-using Players.Application.Features.GetPlayers;
-using Players.Application.Features.UpdatePlayer;
+using Players.Application.Features.Queries;
+using Players.Application.Features.UseCases;
 using Players.Contracts.Requests;
 using Players.Contracts.Responses;
 using SharedKernel;
@@ -19,11 +16,14 @@ public sealed class PlayersController : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll(
-        [FromServices] IQueryHandler<GetPlayersResponse, GetPlayersQuery> handler,
+        [FromQuery] GetPlayersRequest request,
+        [FromServices] IQueryHandler<PaginationResponse<PlayerResponse>, GetPlayersQuery> handler,
         CancellationToken cancellationToken)
     {
-        GetPlayersResponse response = await handler.Handle(new GetPlayersQuery(), cancellationToken);
-        return Ok(Envelope<GetPlayersResponse>.Ok(response));
+        PaginationResponse<PlayerResponse> response =
+            await handler.Handle(new GetPlayersQuery(request), cancellationToken);
+
+        return Ok(Envelope<PaginationResponse<PlayerResponse>>.Ok(response));
     }
 
     [HttpGet("{id:guid}")]
