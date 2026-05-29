@@ -1,8 +1,9 @@
 using CSharpFunctionalExtensions;
+using System.Globalization;
 using SharedKernel;
-using Tournaments.Application.Features.CreateTournament;
-using Tournaments.Application.Features.GetTournamentDetails;
-using Tournaments.Application.Features.GetTournaments;
+using Tournaments.Application.Features.Queries;
+using Tournaments.Application.Features.UseCases;
+using Tournaments.Contracts.Requests;
 using Tournaments.Contracts.Responses;
 using VolleyManager.IntegrationTests.Infrastructure;
 
@@ -26,7 +27,7 @@ public sealed class TournamentFeatureTests : VolleyManagerBaseTests
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.GetMessage() : string.Empty);
         Assert.NotEqual(Guid.Empty, result.Value.Id);
-        Assert.Equal("lviv-spring-cup", result.Value.Slug);
+        Assert.Equal(ToTournamentSlug(command.StartsAt), result.Value.Slug);
     }
 
     [Fact]
@@ -49,15 +50,17 @@ public sealed class TournamentFeatureTests : VolleyManagerBaseTests
     [Fact]
     public async Task GetTournamentDetails_WithExistingSlug_ReturnsTournament()
     {
-        await CreateTournamentValid("Kharkiv Open");
+        const int startsInDays = 9;
+        await CreateTournamentValid("Kharkiv Open", startsInDays);
+        string slug = ToTournamentSlug(DateTimeOffset.UtcNow.AddDays(startsInDays));
 
         Result<TournamentDetailsResponse, Error> result =
             await ExecuteHandler<GetTournamentDetailsHandler, Result<TournamentDetailsResponse, Error>>(
-                handler => handler.Handle(new GetTournamentDetailsQuery("kharkiv-open"), CancellationToken.None));
+                handler => handler.Handle(new GetTournamentDetailsQuery(slug), CancellationToken.None));
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.GetMessage() : string.Empty);
         Assert.Equal("Kharkiv Open", result.Value.Title);
-        Assert.Equal("kharkiv-open", result.Value.Slug);
+        Assert.Equal(slug, result.Value.Slug);
     }
 
     [Fact]
@@ -76,11 +79,14 @@ public sealed class TournamentFeatureTests : VolleyManagerBaseTests
     {
         await CreateTournamentValid("Dnipro Open");
 
-        GetTournamentsResponse response =
-            await ExecuteHandler<GetTournamentsHandler, GetTournamentsResponse>(
-                handler => handler.Handle(new GetTournamentsQuery(), CancellationToken.None));
+        PaginationResponse<TournamentListItemResponse> response =
+            await ExecuteHandler<GetTournamentsHandler, PaginationResponse<TournamentListItemResponse>>(
+                handler => handler.Handle(new GetTournamentsQuery(new GetTournamentsRequest()), CancellationToken.None));
 
         Assert.Contains(response.Items, item => item.Title == "Dnipro Open");
+        Assert.True(response.TotalCount >= 1);
+        Assert.Equal(1, response.Page);
+        Assert.Equal(50, response.PageSize);
     }
 
     private static CreateTournamentCommand CreateValidCreateTournamentCommand(string title) =>
@@ -95,4 +101,7 @@ public sealed class TournamentFeatureTests : VolleyManagerBaseTests
             2,
             "MIX",
             100);
+
+    private static string ToTournamentSlug(DateTimeOffset startsAt) =>
+        startsAt.ToUniversalTime().ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
 }

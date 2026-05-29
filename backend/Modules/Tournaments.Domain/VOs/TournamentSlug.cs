@@ -43,6 +43,9 @@ public readonly partial record struct TournamentSlug
             : new TournamentSlug(slug);
     }
 
+    public static TournamentSlug FromTournamentDate(DateTimeOffset startsAt) =>
+        new(startsAt.ToUniversalTime().ToString("dd-MM-yyyy", CultureInfo.InvariantCulture));
+
     public static TournamentSlug FromDatabase(string value) => new(value);
 
     public override string ToString() => Value;

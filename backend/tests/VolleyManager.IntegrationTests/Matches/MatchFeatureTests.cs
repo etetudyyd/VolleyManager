@@ -35,17 +35,23 @@ public sealed class MatchFeatureTests : VolleyManagerBaseTests
     public async Task GetMatches_WithTournamentFilter_ReturnsOnlyTournamentMatches()
     {
         (Guid targetTournamentId, Guid homeTeamId, Guid awayTeamId) = await CreateMatchTeams();
-        (Guid anotherTournamentId, Guid anotherHomeId, Guid anotherAwayId) = await CreateMatchTeams("Another Tournament");
+        (Guid anotherTournamentId, Guid anotherHomeId, Guid anotherAwayId) =
+            await CreateMatchTeams("Another Tournament", startsInDays: 14);
         await Client.PostAsJsonAsync("/api/matches", new CreateMatchRequest(targetTournamentId, homeTeamId, awayTeamId, null, "A"));
         await Client.PostAsJsonAsync("/api/matches", new CreateMatchRequest(anotherTournamentId, anotherHomeId, anotherAwayId, null, "B"));
 
         HttpResponseMessage response = await Client.GetAsync($"/api/matches?tournamentId={targetTournamentId}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Envelope<GetMatchesResponse> envelope = await ReadEnvelope<GetMatchesResponse>(response);
+        Envelope<PaginationResponse<MatchResponse>> envelope =
+            await ReadEnvelope<PaginationResponse<MatchResponse>>(response);
+
         Assert.NotNull(envelope.Result);
         Assert.Single(envelope.Result.Items);
         Assert.Equal(targetTournamentId, envelope.Result.Items.Single().TournamentId);
+        Assert.Equal(1, envelope.Result.TotalCount);
+        Assert.Equal(1, envelope.Result.Page);
+        Assert.Equal(50, envelope.Result.PageSize);
     }
 
     [Fact]
@@ -89,9 +95,11 @@ public sealed class MatchFeatureTests : VolleyManagerBaseTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    private async Task<(Guid TournamentId, Guid HomeTeamId, Guid AwayTeamId)> CreateMatchTeams(string tournamentTitle = "Tournament")
+    private async Task<(Guid TournamentId, Guid HomeTeamId, Guid AwayTeamId)> CreateMatchTeams(
+        string tournamentTitle = "Tournament",
+        int startsInDays = 7)
     {
-        Guid tournamentId = await CreateTournamentValid(tournamentTitle);
+        Guid tournamentId = await CreateTournamentValid(tournamentTitle, startsInDays);
         Guid homeTeamId = await CreateTournamentTeamValid(tournamentId, $"{tournamentTitle} Home");
         Guid awayTeamId = await CreateTournamentTeamValid(tournamentId, $"{tournamentTitle} Away");
         return (tournamentId, homeTeamId, awayTeamId);

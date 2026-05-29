@@ -133,16 +133,12 @@ public sealed class Tournament
             return registrationFeeResult.Error;
         }
 
-        Result<TournamentSlug, Error> slugResult = TournamentSlug.FromTitle(titleResult.Value);
-        if (slugResult.IsFailure)
-        {
-            return slugResult.Error;
-        }
+        TournamentSlug slug = TournamentSlug.FromTournamentDate(startsAt);
 
         return new Tournament(
             Guid.CreateVersion7(),
             titleResult.Value,
-            slugResult.Value,
+            slug,
             string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
             startsAt.ToUniversalTime(),
             endsAt.ToUniversalTime(),

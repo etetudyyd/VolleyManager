@@ -36,17 +36,22 @@ public sealed class TournamentTeamFeatureTests : VolleyManagerBaseTests
     public async Task GetTournamentTeams_WithTournamentFilter_ReturnsOnlyTournamentTeams()
     {
         Guid targetTournamentId = await CreateTournamentValid("Target Tournament");
-        Guid anotherTournamentId = await CreateTournamentValid("Another Tournament");
+        Guid anotherTournamentId = await CreateTournamentValid("Another Tournament", startsInDays: 14);
         await CreateTournamentTeamValid(targetTournamentId, "Target Team");
         await CreateTournamentTeamValid(anotherTournamentId, "Another Team");
 
         HttpResponseMessage response = await Client.GetAsync($"/api/tournament-teams?tournamentId={targetTournamentId}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Envelope<GetTournamentTeamsResponse> envelope = await ReadEnvelope<GetTournamentTeamsResponse>(response);
+        Envelope<PaginationResponse<TournamentTeamResponse>> envelope =
+            await ReadEnvelope<PaginationResponse<TournamentTeamResponse>>(response);
+
         Assert.NotNull(envelope.Result);
         Assert.Single(envelope.Result.Items);
         Assert.Equal("Target Team", envelope.Result.Items.Single().Name);
+        Assert.Equal(1, envelope.Result.TotalCount);
+        Assert.Equal(1, envelope.Result.Page);
+        Assert.Equal(50, envelope.Result.PageSize);
     }
 
     [Fact]

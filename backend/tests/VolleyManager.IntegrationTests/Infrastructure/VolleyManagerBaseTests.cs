@@ -75,14 +75,14 @@ public abstract class VolleyManagerBaseTests : IClassFixture<VolleyManagerTestWe
         return envelope;
     }
 
-    protected async Task<Guid> CreateTournamentValid(string title = "Kyiv Open")
+    protected async Task<Guid> CreateTournamentValid(string title = "Kyiv Open", int startsInDays = 7)
     {
         Result<Tournament, Error> result = Tournament.Create(
             title,
             "Test tournament",
-            DateTimeOffset.UtcNow.AddDays(7),
-            DateTimeOffset.UtcNow.AddDays(8),
-            DateTimeOffset.UtcNow.AddDays(6),
+            DateTimeOffset.UtcNow.AddDays(startsInDays),
+            DateTimeOffset.UtcNow.AddDays(startsInDays + 1),
+            DateTimeOffset.UtcNow.AddDays(startsInDays - 1),
             16,
             10,
             2,

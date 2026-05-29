@@ -1,10 +1,11 @@
 using Framework.Middlewares;
 using Framework.OpenApi;
-using Matches;
-using Players;
+using Matches.Presentation;
+using Players.Presentation;
 using Scalar.AspNetCore;
-using TournamentTeams;
-using Tournaments;
+using Tournaments.Presentation;
+using TournamentTeams.Presentation;
+using VolleyManager.Api.Development;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -29,6 +30,8 @@ if (app.Environment.IsDevelopment())
         options.Theme = ScalarTheme.None;
         options.DefaultHttpClient = new KeyValuePair<ScalarTarget, ScalarClient>(ScalarTarget.CSharp, ScalarClient.HttpClient);
     });
+
+    app.MapDemoDataSeedEndpoint();
 }
 
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy" }))
@@ -39,9 +42,12 @@ app.MapControllers();
 
 await app.RunAsync();
 
-public partial class Program
+namespace VolleyManager.Api
 {
-    protected Program()
+    public partial class Program
     {
+        protected Program()
+        {
+        }
     }
 }

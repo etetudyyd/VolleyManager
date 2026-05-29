@@ -1,9 +1,7 @@
 using CSharpFunctionalExtensions;
-using Players.Application.Features.CreatePlayer;
-using Players.Application.Features.DeletePlayer;
-using Players.Application.Features.GetPlayerDetails;
-using Players.Application.Features.GetPlayers;
-using Players.Application.Features.UpdatePlayer;
+using Players.Application.Features.Queries;
+using Players.Application.Features.UseCases;
+using Players.Contracts.Requests;
 using Players.Contracts.Responses;
 using SharedKernel;
 using VolleyManager.IntegrationTests.Infrastructure;
@@ -65,14 +63,17 @@ public sealed class PlayerFeatureTests : VolleyManagerBaseTests
         await CreatePlayerValid("Second", "Zorenko");
         await CreatePlayerValid("First", "Andrienko");
 
-        GetPlayersResponse response =
-            await ExecuteHandler<GetPlayersHandler, GetPlayersResponse>(
-                handler => handler.Handle(new GetPlayersQuery(), CancellationToken.None));
+        PaginationResponse<PlayerResponse> response =
+            await ExecuteHandler<GetPlayersHandler, PaginationResponse<PlayerResponse>>(
+                handler => handler.Handle(new GetPlayersQuery(new GetPlayersRequest()), CancellationToken.None));
 
         Assert.Collection(
             response.Items,
             first => Assert.Equal("Andrienko", first.LastName),
             second => Assert.Equal("Zorenko", second.LastName));
+        Assert.Equal(2, response.TotalCount);
+        Assert.Equal(1, response.Page);
+        Assert.Equal(50, response.PageSize);
     }
 
     [Fact]

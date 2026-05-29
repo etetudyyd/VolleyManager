@@ -2,11 +2,11 @@ using Core.Abstractions;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Tournaments.Application.Features.CreateTournament;
+using Tournaments.Application.Features.UseCases;
 using Tournaments.Infrastructure;
 using Tournaments.Presentation.Controllers;
 
-namespace Tournaments;
+namespace Tournaments.Presentation;
 
 public static class ModuleRegistration
 {
