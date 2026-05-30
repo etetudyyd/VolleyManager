@@ -1,23 +1,97 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-surface: hsl(var(--surface));
+  --color-success: hsl(var(--success));
+  --color-warning: hsl(var(--warning));
+  --color-danger: hsl(var(--danger));
+  --color-sidebar: hsl(var(--sidebar));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-ring: hsl(var(--sidebar-ring));
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --shadow-panel: 0 1px 2px rgb(16 24 40 / 0.06);
+}
 
 :root {
-  --background: 210 24% 97%;
-  --foreground: 220 24% 11%;
+  --radius: 0.625rem;
+  --background: 210 28% 97%;
+  --foreground: 226 42% 14%;
+  --card: 0 0% 100%;
+  --card-foreground: 226 42% 14%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 226 42% 14%;
   --surface: 0 0% 100%;
-  --border: 214 16% 88%;
-  --muted: 210 18% 94%;
-  --muted-foreground: 215 12% 42%;
-  --primary: 188 77% 28%;
+  --primary: 234 59% 38%;
   --primary-foreground: 0 0% 100%;
+  --secondary: 198 76% 94%;
+  --secondary-foreground: 228 58% 26%;
+  --muted: 214 32% 92%;
+  --muted-foreground: 218 17% 42%;
+  --accent: 197 77% 52%;
+  --accent-foreground: 226 42% 14%;
+  --destructive: 356 65% 47%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 218 26% 86%;
+  --input: 214 30% 96%;
+  --ring: 197 77% 52%;
   --success: 146 50% 34%;
-  --warning: 36 88% 42%;
+  --warning: 48 100% 57%;
   --danger: 356 65% 47%;
+  --chart-1: 234 59% 38%;
+  --chart-2: 197 77% 52%;
+  --chart-3: 48 100% 57%;
+  --chart-4: 146 50% 34%;
+  --chart-5: 356 65% 47%;
+  --sidebar: 226 42% 14%;
+  --sidebar-foreground: 210 28% 97%;
+  --sidebar-primary: 48 100% 57%;
+  --sidebar-primary-foreground: 226 42% 14%;
+  --sidebar-accent: 229 38% 22%;
+  --sidebar-accent-foreground: 0 0% 100%;
+  --sidebar-border: 229 32% 25%;
+  --sidebar-ring: 197 77% 52%;
 }
 
 * {
   box-sizing: border-box;
+  border-color: hsl(var(--border));
+  outline-color: hsl(var(--ring) / 0.5);
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--muted-foreground) / 0.45) hsl(var(--muted) / 0.5);
 }
 
 html {
@@ -26,15 +100,36 @@ html {
 
 body {
   margin: 0;
-  background: hsl(var(--background));
+  background:
+    linear-gradient(180deg, hsl(198 76% 96%) 0%, hsl(var(--background)) 38%),
+    hsl(var(--background));
   color: hsl(var(--foreground));
   font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: hsl(var(--muted) / 0.45);
+  border-radius: 4px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.45);
+  border-radius: 4px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--primary) / 0.6);
 }
 
 ::selection {
-  background: hsl(var(--primary) / 0.16);
+  background: hsl(var(--warning) / 0.36);
 }
 
 a {
@@ -53,6 +148,6 @@ table {
 }
 
 .focus-ring:focus-visible {
-  outline: 2px solid hsl(var(--primary));
+  outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
 }

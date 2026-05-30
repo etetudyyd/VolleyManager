@@ -3,12 +3,12 @@ import { ArrowLeft, CalendarClock, Clock3, MapPin, Swords } from "lucide-react";
 import { getMatches, getTournamentDetails, getTournamentTeams } from "@/shared/api/client";
 import type { Match, TournamentTeam } from "@/shared/api/types";
 import { formatDate, formatDateTime, formatMoney, shortId } from "@/shared/lib/format";
-import { Badge } from "@/shared/ui/badge";
-import { ButtonLink } from "@/shared/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
-import { EmptyState } from "@/shared/ui/empty-state";
-import { ErrorPanel } from "@/shared/ui/error-panel";
-import { StatusBadge } from "@/shared/ui/status-badge";
+import { Badge } from "@/shared/components/ui/badge";
+import { ButtonLink } from "@/shared/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
+import { EmptyState } from "@/shared/components/ui/empty-state";
+import { ErrorPanel } from "@/shared/components/ui/error-panel";
+import { StatusBadge } from "@/shared/components/ui/status-badge";
 
 export const metadata: Metadata = {
   title: "Деталі турніру",
