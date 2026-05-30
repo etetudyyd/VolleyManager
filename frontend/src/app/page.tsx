@@ -3,11 +3,11 @@ import { Activity, CalendarClock, CheckCircle2, Clock3, ListChecks, Trophy, User
 import { getMatches, getTournamentTeams, getTournaments } from "@/shared/api/client";
 import type { Match, TournamentListItem } from "@/shared/api/types";
 import { formatDate, formatDateTime, shortId } from "@/shared/lib/format";
-import { Badge } from "@/shared/ui/badge";
-import { ButtonLink } from "@/shared/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
-import { ErrorPanel } from "@/shared/ui/error-panel";
-import { StatusBadge } from "@/shared/ui/status-badge";
+import { Badge } from "@/shared/components/ui/badge";
+import { ButtonLink } from "@/shared/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
+import { ErrorPanel } from "@/shared/components/ui/error-panel";
+import { StatusBadge } from "@/shared/components/ui/status-badge";
 
 export const metadata: Metadata = {
   title: "Головна",
@@ -50,8 +50,8 @@ export default async function DashboardPage() {
               </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-2 sm:flex-row">
-              <ButtonLink href="/tournaments">
-                <Trophy aria-hidden size={16} />
+              <ButtonLink href="/tournaments" variant="outline">
+                <Trophy aria-hidden size={16}  />
                 Усі турніри
               </ButtonLink>
               <ButtonLink href="/matches" variant="outline">

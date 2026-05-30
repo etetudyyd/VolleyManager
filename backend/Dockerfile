@@ -1,13 +1,12 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY backend.slnx ./
 COPY Directory.Build.props Directory.Packages.props BannedSymbols.txt .globalconfig ./
 COPY Shared ./Shared
 COPY Modules ./Modules
 COPY src ./src
 
-RUN dotnet restore backend.slnx
+RUN dotnet restore src/VolleyManager.Api/VolleyManager.Api.csproj
 RUN dotnet publish src/VolleyManager.Api/VolleyManager.Api.csproj \
     --configuration Release \
     --no-restore \

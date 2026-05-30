@@ -23,7 +23,7 @@ export function buildPageHref(pathname: string, query: PageQuery, page: number) 
   const params = new URLSearchParams();
 
   for (const [key, value] of Object.entries({ ...query, page: String(page) })) {
-    if (value && value.trim().length > 0) {
+    if (typeof value === "string" && value.trim().length > 0) {
       params.set(key, value);
     }
   }
