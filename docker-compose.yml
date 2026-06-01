@@ -3,15 +3,13 @@ services:
     image: postgres:18-alpine
     container_name: volleymanager-postgres
     environment:
-      POSTGRES_DB: volley_manager_dev
+      POSTGRES_DB: volley_manager
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-    ports:
-      - "5433:5432"
     volumes:
       - volleymanager_postgres_data_v18:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d volley_manager_dev"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d volley_manager"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -27,9 +25,33 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__VolleyManager: Host=postgres;Port=5432;Database=volley_manager_dev;Username=postgres;Password=postgres;GSS Encryption Mode=Disable
+      ConnectionStrings__VolleyManager: Host=postgres;Port=5432;Database=volley_manager;Username=postgres;Password=postgres;GSS Encryption Mode=Disable
+    expose:
+      - "8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: volleymanager-frontend
+    depends_on:
+      - api
+    environment:
+      API_BASE_URL: http://api:8080/api
+      NEXT_PUBLIC_API_BASE_URL: /api
+    expose:
+      - "3000"
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: volleymanager-nginx
+    depends_on:
+      - api
+      - frontend
     ports:
-      - "5080:8080"
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
 
 volumes:
   volleymanager_postgres_data_v18:

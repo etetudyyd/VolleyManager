@@ -73,7 +73,7 @@ public sealed class PlayerFeatureTests : VolleyManagerBaseTests
             second => Assert.Equal("Zorenko", second.LastName));
         Assert.Equal(2, response.TotalCount);
         Assert.Equal(1, response.Page);
-        Assert.Equal(50, response.PageSize);
+        Assert.Equal(PaginationConstants.DEFAULT_PAGE_SIZE, response.PageSize);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using Auth.Infrastructure.Persistence;
 using Matches.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Players.Domain;
@@ -36,6 +37,13 @@ public abstract class VolleyManagerBaseTests : IClassFixture<VolleyManagerTestWe
     {
         await using AsyncServiceScope scope = Services.CreateAsyncScope();
         TournamentsDbContext dbContext = scope.ServiceProvider.GetRequiredService<TournamentsDbContext>();
+        return await action(dbContext);
+    }
+
+    protected async Task<T> ExecuteInAuthDb<T>(Func<AuthDbContext, Task<T>> action)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AuthDbContext dbContext = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
         return await action(dbContext);
     }
 

@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
-import { Activity, CalendarClock, CheckCircle2, Clock3, ListChecks, Trophy, UsersRound } from "lucide-react";
-import { getMatches, getTournamentTeams, getTournaments } from "@/shared/api/client";
-import type { Match, TournamentListItem } from "@/shared/api/types";
-import { formatDate, formatDateTime, shortId } from "@/shared/lib/format";
+import type { ReactNode } from "react";
+import { Activity, CalendarClock, CheckCircle2, Clock3, Trophy, UsersRound } from "lucide-react";
+
 import { Badge } from "@/shared/components/ui/badge";
 import { ButtonLink } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
+import { EmptyState } from "@/shared/components/ui/empty-state";
 import { ErrorPanel } from "@/shared/components/ui/error-panel";
 import { StatusBadge } from "@/shared/components/ui/status-badge";
+import { getMatches, getTournamentTeams, getTournaments } from "@/shared/api/client";
+import type { Match, TournamentListItem } from "@/shared/api/types";
+import { formatDate, formatDateTime, shortId } from "@/shared/lib/format";
 
 export const metadata: Metadata = {
   title: "Головна",
-  description: "Огляд запланованих і поточних волейбольних турнірів.",
+  description: "Операційна панель VolleyManager для турнірів, команд і матчів.",
 };
 
 export default async function DashboardPage() {
@@ -23,8 +26,8 @@ export default async function DashboardPage() {
     ]);
 
     const now = Date.now();
-    const inProgress = tournaments.items.filter((tournament) => tournament.status === "InProgress");
-    const planned = tournaments.items
+    const activeTournaments = tournaments.items.filter((tournament) => tournament.status === "InProgress");
+    const plannedTournaments = tournaments.items
       .filter((tournament) => new Date(tournament.startsAt).getTime() >= now && tournament.status !== "Archived")
       .slice(0, 6);
     const upcomingMatches = matches.items
@@ -33,43 +36,42 @@ export default async function DashboardPage() {
 
     return (
       <div className="space-y-5 md:space-y-6">
-        <section className="grid gap-4 px-4 md:grid-cols-[minmax(0,1fr)_360px] md:px-0">
-          <Card className="overflow-hidden">
-            <CardHeader className="pb-3">
-              <Badge className="w-fit" variant="outline">
-                Робочий шаблон
-              </Badge>
-              <div className="max-w-3xl space-y-3">
-                <h1 className="text-2xl font-semibold tracking-normal md:text-4xl">
-                  Огляд турнірів, які заплановані або вже тривають
-                </h1>
-                <CardDescription className="text-base leading-7">
-                  Базова панель для організатора: статуси турнірів, найближчі матчі, кількість команд і швидкий перехід до
-                  операційних списків.
-                </CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2 sm:flex-row">
+        <section className="grid gap-4 px-4 lg:grid-cols-[minmax(0,1fr)_360px] md:px-0">
+          <div className="rounded-lg border border-border bg-card p-5 md:p-6">
+            <Badge className="w-fit" variant="outline">Операційна панель</Badge>
+            <div className="mt-4 max-w-3xl space-y-3">
+              <h1 className="text-2xl font-semibold tracking-normal md:text-4xl">
+                Керуйте турнірами, командами та матчами з одного робочого екрану
+              </h1>
+              <p className="text-base leading-7 text-muted-foreground">
+                Швидкий огляд найближчих турнірів, активних подій і календаря матчів. Дані оновлюються з API, тож сторінка одразу показує реальний стан системи.
+              </p>
+            </div>
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
               <ButtonLink href="/tournaments" variant="outline">
-                <Trophy aria-hidden size={16}  />
-                Усі турніри
+                <Trophy aria-hidden size={16} />
+                Турніри
               </ButtonLink>
               <ButtonLink href="/matches" variant="outline">
                 <CalendarClock aria-hidden size={16} />
-                Календар матчів
+                Матчі
               </ButtonLink>
-            </CardContent>
-          </Card>
+              <ButtonLink href="/teams" variant="outline">
+                <UsersRound aria-hidden size={16} />
+                Команди
+              </ButtonLink>
+            </div>
+          </div>
 
           <Card>
             <CardHeader>
               <CardTitle>Стан системи</CardTitle>
-              <CardDescription>Дані з локального API для швидкого дебагу.</CardDescription>
+              <CardDescription>Поточні агрегати з локального API.</CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-3">
               <Metric icon={<Trophy size={18} />} label="Турніри" value={String(tournaments.totalCount)} />
               <Metric icon={<UsersRound size={18} />} label="Команди" value={String(teams.totalCount)} />
-              <Metric icon={<Activity size={18} />} label="Тривають" value={String(inProgress.length)} />
+              <Metric icon={<Activity size={18} />} label="Активні" value={String(activeTournaments.length)} />
               <Metric icon={<Clock3 size={18} />} label="Матчі" value={String(matches.totalCount)} />
             </CardContent>
           </Card>
@@ -79,19 +81,17 @@ export default async function DashboardPage() {
           <Card>
             <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
-                <CardTitle>Заплановані турніри</CardTitle>
-                <CardDescription>Найближчі події за датою старту.</CardDescription>
+                <CardTitle>Найближчі турніри</CardTitle>
+                <CardDescription>Події, які стартують найближчим часом.</CardDescription>
               </div>
-              <ButtonLink href="/tournaments?sortBy=startsAt&sortDirection=asc" size="sm" variant="outline">
-                Відкрити список
-              </ButtonLink>
+              <ButtonLink href="/tournaments" size="sm" variant="outline">Відкрити список</ButtonLink>
             </CardHeader>
             <CardContent>
               <div className="grid gap-3 md:grid-cols-2">
-                {planned.length > 0 ? (
-                  planned.map((tournament) => <TournamentCard key={tournament.id} tournament={tournament} />)
+                {plannedTournaments.length > 0 ? (
+                  plannedTournaments.map((tournament) => <TournamentCard key={tournament.id} tournament={tournament} />)
                 ) : (
-                  <EmptyDashboardBlock text="Запланованих турнірів поки немає." />
+                  <EmptyState title="Немає запланованих турнірів" description="Створіть турнір у розділі «Турніри»." />
                 )}
               </div>
             </CardContent>
@@ -99,12 +99,12 @@ export default async function DashboardPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Турніри в процесі</CardTitle>
-              <CardDescription>Події, які потребують оперативної уваги.</CardDescription>
+              <CardTitle>Активні турніри</CardTitle>
+              <CardDescription>Події, які потребують уваги організатора.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {inProgress.length > 0 ? (
-                inProgress.map((tournament) => (
+              {activeTournaments.length > 0 ? (
+                activeTournaments.map((tournament) => (
                   <div className="rounded-lg border border-border p-3" key={tournament.id}>
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -119,7 +119,7 @@ export default async function DashboardPage() {
                   </div>
                 ))
               ) : (
-                <EmptyDashboardBlock text="Зараз немає активних турнірів." />
+                <EmptyState title="Активних турнірів немає" description="Коли турнір перейде в процес, він з'явиться тут." />
               )}
             </CardContent>
           </Card>
@@ -129,33 +129,33 @@ export default async function DashboardPage() {
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle>Найближчі матчі</CardTitle>
-              <CardDescription>Розклад, який зручно перевіряти з телефону.</CardDescription>
+              <CardDescription>Короткий розклад для швидкої перевірки.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {upcomingMatches.length > 0 ? (
                 upcomingMatches.map((match) => <MatchRow key={match.id} match={match} />)
               ) : (
-                <EmptyDashboardBlock text="Найближчих матчів немає." />
+                <EmptyState title="Матчів у календарі немає" description="Створіть матч у розділі «Матчі»." />
               )}
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>Що вже підготовлено</CardTitle>
-              <CardDescription>Базовий функціонал до появи фінального дизайну.</CardDescription>
+              <CardTitle>Швидкі дії</CardTitle>
+              <CardDescription>Найчастіші переходи для оператора.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {[
-                "Сторінки списків з пагінацією та фільтрами",
-                "Детальна сторінка турніру за slug",
-                "Мобільна структура для швидкого перегляду",
-                "API client під Envelope/PaginationResponse",
-              ].map((item) => (
-                <div className="flex gap-3 rounded-md border border-border p-3 text-sm" key={item}>
-                  <CheckCircle2 className="mt-0.5 shrink-0 text-success" size={16} />
-                  <span>{item}</span>
-                </div>
+                { href: "/tournaments", label: "Створити або знайти турнір" },
+                { href: "/teams", label: "Перевірити заявки команд" },
+                { href: "/players", label: "Оновити реєстр гравців" },
+                { href: "/matches", label: "Внести рахунок матчу" },
+              ].map((action) => (
+                <ButtonLink className="w-full justify-start" href={action.href} key={action.href} variant="outline">
+                  <CheckCircle2 aria-hidden size={16} />
+                  {action.label}
+                </ButtonLink>
               ))}
             </CardContent>
           </Card>
@@ -171,7 +171,7 @@ export default async function DashboardPage() {
   }
 }
 
-function Metric({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function Metric({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
     <div className="rounded-lg border border-border p-3">
       <div className="flex items-center gap-2 text-muted-foreground">
@@ -228,8 +228,4 @@ function InfoLine({ label, value }: { label: string; value: string }) {
       <p className="mt-1 font-medium">{value}</p>
     </div>
   );
-}
-
-function EmptyDashboardBlock({ text }: { text: string }) {
-  return <div className="rounded-lg border border-dashed border-border p-5 text-sm text-muted-foreground">{text}</div>;
 }

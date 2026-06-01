@@ -3,6 +3,13 @@
     <Project Path="src/VolleyManager.Api/VolleyManager.Api.csproj" />
   </Folder>
   <Folder Name="/Modules/" />
+  <Folder Name="/Modules/Auth/">
+    <Project Path="Modules/Auth.Application/Auth.Application.csproj" />
+    <Project Path="Modules/Auth.Contracts/Auth.Contracts.csproj" />
+    <Project Path="Modules/Auth.Domain/Auth.Domain.csproj" />
+    <Project Path="Modules/Auth.Infrastructure/Auth.Infrastructure.csproj" />
+    <Project Path="Modules/Auth.Presentation/Auth.Presentation.csproj" />
+  </Folder>
   <Folder Name="/Modules/Matches/">
     <Project Path="Modules/Matches.Contracts/Matches.Contracts.csproj" />
     <Project Path="Modules/Matches.Domain/Matches.Domain.csproj" />

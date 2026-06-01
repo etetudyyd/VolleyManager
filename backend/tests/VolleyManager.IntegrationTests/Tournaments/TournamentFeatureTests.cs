@@ -86,7 +86,7 @@ public sealed class TournamentFeatureTests : VolleyManagerBaseTests
         Assert.Contains(response.Items, item => item.Title == "Dnipro Open");
         Assert.True(response.TotalCount >= 1);
         Assert.Equal(1, response.Page);
-        Assert.Equal(50, response.PageSize);
+        Assert.Equal(PaginationConstants.DEFAULT_PAGE_SIZE, response.PageSize);
     }
 
     private static CreateTournamentCommand CreateValidCreateTournamentCommand(string title) =>
