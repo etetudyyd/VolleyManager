@@ -44,6 +44,20 @@ public sealed class TournamentsController : ControllerBase
         return Ok(Envelope<PaginationResponse<TournamentListItemResponse>>.Ok(response));
     }
 
+    [HttpGet("dictionary")]
+    [ProducesResponseType(typeof(Envelope<PaginationResponse<TournamentItemDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Envelope), StatusCodes.Status500InternalServerError)]
+    public async Task<IActionResult> GetTournamentsDictionary(
+        [FromServices] IQueryHandler<PaginationResponse<TournamentItemDto>, GetTournamentsDictionaryQuery> handler,
+        [FromQuery] GetTournamentsDictionaryRequest request,
+        CancellationToken cancellationToken)
+    {
+        PaginationResponse<TournamentItemDto> response =
+            await handler.Handle(new GetTournamentsDictionaryQuery(request), cancellationToken);
+
+        return Ok(Envelope<PaginationResponse<TournamentItemDto>>.Ok(response));
+    }
+
     [HttpGet("{slug}")]
     [ProducesResponseType(typeof(Envelope<TournamentDetailsResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(Envelope), StatusCodes.Status404NotFound)]

@@ -32,6 +32,7 @@ export type PaginationResponse<T> = {
 export type DictionaryItemResponse = {
   id: string;
   name: string;
+  startsAt: string;
 };
 
 export const PAGE_SIZE = 8;

@@ -6,6 +6,8 @@ services:
       POSTGRES_DB: volley_manager
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
     volumes:
       - volleymanager_postgres_data_v18:/var/lib/postgresql
     healthcheck:
@@ -23,9 +25,8 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_ENVIRONMENT: Docker
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__VolleyManager: Host=postgres;Port=5432;Database=volley_manager;Username=postgres;Password=postgres;GSS Encryption Mode=Disable
     expose:
       - "8080"
 
