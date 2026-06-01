@@ -1,3 +1,4 @@
+using Auth.Infrastructure.Persistence;
 using System.Data.Common;
 using Matches.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -33,6 +34,7 @@ public sealed class VolleyManagerTestWebFactory : WebApplicationFactory<Program>
 
         await using AsyncServiceScope scope = Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<TournamentsDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<AuthDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<PlayersDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<TournamentTeamsDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<MatchesDbContext>().Database.MigrateAsync();
@@ -79,6 +81,11 @@ public sealed class VolleyManagerTestWebFactory : WebApplicationFactory<Program>
                 options => options.UseNpgsql(
                     connectionString,
                     npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__ef_migrations_history", "tournaments")));
+            ReplaceDbContext<AuthDbContext>(
+                services,
+                options => options.UseNpgsql(
+                    connectionString,
+                    npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__ef_migrations_history", "auth")));
             ReplaceDbContext<PlayersDbContext>(
                 services,
                 options => options.UseNpgsql(
@@ -107,6 +114,7 @@ public sealed class VolleyManagerTestWebFactory : WebApplicationFactory<Program>
                 SchemasToInclude =
                 [
                     "matches",
+                    "auth",
                     "players",
                     "tournament_teams",
                     "tournaments",

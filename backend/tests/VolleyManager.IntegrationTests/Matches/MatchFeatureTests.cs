@@ -51,7 +51,7 @@ public sealed class MatchFeatureTests : VolleyManagerBaseTests
         Assert.Equal(targetTournamentId, envelope.Result.Items.Single().TournamentId);
         Assert.Equal(1, envelope.Result.TotalCount);
         Assert.Equal(1, envelope.Result.Page);
-        Assert.Equal(50, envelope.Result.PageSize);
+        Assert.Equal(PaginationConstants.DEFAULT_PAGE_SIZE, envelope.Result.PageSize);
     }
 
     [Fact]

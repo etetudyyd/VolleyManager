@@ -21,6 +21,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\VolleyManager.Api\VolleyManager.Api.csproj" />
+    <ProjectReference Include="..\..\Modules\Auth.Application\Auth.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\Auth.Contracts\Auth.Contracts.csproj" />
+    <ProjectReference Include="..\..\Modules\Auth.Infrastructure\Auth.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Matches.Contracts\Matches.Contracts.csproj" />
     <ProjectReference Include="..\..\Modules\Matches.Infrastructure\Matches.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Players.Application\Players.Application.csproj" />

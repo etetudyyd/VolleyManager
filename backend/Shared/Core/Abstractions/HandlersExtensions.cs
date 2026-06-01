@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+using System.Reflection;
+using Core.Events;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Abstractions;
@@ -19,6 +20,18 @@ public static class HandlersExtensions
             .AsSelfWithInterfaces()
             .WithScopedLifetime());
 
+        services.Scan(scan => scan.FromAssemblies(assemblies)
+            .AddClasses(classes => classes
+                .AssignableTo(typeof(IIntegrationEventHandler<>)))
+            .AsImplementedInterfaces()
+            .WithScopedLifetime());
+
+        return services;
+    }
+
+    public static IServiceCollection AddInProcessIntegrationEvents(this IServiceCollection services)
+    {
+        services.AddScoped<IIntegrationEventPublisher, InProcessIntegrationEventPublisher>();
         return services;
     }
 }

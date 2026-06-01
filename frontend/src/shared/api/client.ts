@@ -63,7 +63,7 @@ async function getEnvelope<T>(path: string, query: Record<string, string | undef
 
   const envelope = (await response.json()) as Envelope<T>;
   if (envelope.isError || envelope.result === null) {
-    const message = envelope.errorList?.messages[0]?.message ?? "API повернув помилку";
+    const message = envelope.error?.messages[0]?.message ?? "API повернув помилку";
     throw new ApiRequestError(message, response.status);
   }
 

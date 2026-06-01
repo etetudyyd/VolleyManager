@@ -18,6 +18,9 @@ public sealed class PlayersRepository : IPlayersRepository
     public Task<Player?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         _dbContext.Players.FirstOrDefaultAsync(player => player.Id == id, cancellationToken);
 
+    public Task<Player?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
+        _dbContext.Players.FirstOrDefaultAsync(player => player.UserId == userId, cancellationToken);
+
     public async Task<Result<Guid, Error>> AddAsync(Player player, CancellationToken cancellationToken)
     {
         await _dbContext.Players.AddAsync(player, cancellationToken);

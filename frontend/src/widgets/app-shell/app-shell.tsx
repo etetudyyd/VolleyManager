@@ -29,7 +29,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             </Link>
             <Button asChild className="ml-auto hidden sm:inline-flex" size="sm" variant="outline">
-              <Link href="/tournaments">Турніри</Link>
+              <Link href="/profile">Профіль</Link>
             </Button>
           </div>
         </header>
