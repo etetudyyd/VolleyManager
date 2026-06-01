@@ -1,0 +1,3 @@
+namespace MediaFiles.Application.Features.Commands.CompleteMultipartUpload;
+
+public record CompleteMultipartUploadFileCommand(CompleteMultipartUploadFileRequest Request) : ICommand;

@@ -1,0 +1,3 @@
+namespace MediaFiles.Application.Features.Commands.AbortMultipartUpload;
+
+public record AbortMultipartUploadFileCommand(AbortMultipartUploadFileRequest Request) : ICommand;

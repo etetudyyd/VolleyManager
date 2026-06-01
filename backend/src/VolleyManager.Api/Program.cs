@@ -4,6 +4,8 @@ using Framework.Middlewares;
 using Framework.OpenApi;
 using Matches.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using MediaFiles.Infrastructure.Postgres;
+using MediaFiles.Presentation;
 using Matches.Presentation;
 using Players.Infrastructure.Persistence;
 using Players.Presentation;
@@ -25,6 +27,7 @@ builder.Services.AddTournamentsModule(builder.Configuration);
 builder.Services.AddPlayersModule(builder.Configuration);
 builder.Services.AddTournamentTeamsModule(builder.Configuration);
 builder.Services.AddMatchesModule(builder.Configuration);
+builder.Services.AddMediaFilesModule(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 
 WebApplication app = builder.Build();
@@ -36,6 +39,7 @@ await using (AsyncServiceScope scope = app.Services.CreateAsyncScope())
     await scope.ServiceProvider.GetRequiredService<PlayersDbContext>().Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<TournamentTeamsDbContext>().Database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<MatchesDbContext>().Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<MediaFilesDbContext>().Database.MigrateAsync();
 }
 
 app.UseMiddleware<ExceptionMiddleware>();

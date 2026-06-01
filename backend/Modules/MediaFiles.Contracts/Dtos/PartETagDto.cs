@@ -1,0 +1,3 @@
+﻿namespace MediaFiles.Contracts.Dtos;
+
+public record PartETagDto(int PartNumber, string ETag);

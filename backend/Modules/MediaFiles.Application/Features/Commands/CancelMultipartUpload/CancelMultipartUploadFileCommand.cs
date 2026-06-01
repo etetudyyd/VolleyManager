@@ -1,0 +1,3 @@
+namespace MediaFiles.Application.Features.Commands.CancelMultipartUpload;
+
+public record CancelMultipartUploadFileCommand(CancelMultipartUploadFileRequest Request) : ICommand;

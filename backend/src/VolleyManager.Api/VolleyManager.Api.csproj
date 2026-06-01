@@ -3,6 +3,8 @@
     <ProjectReference Include="..\..\Modules\Auth.Presentation\Auth.Presentation.csproj" />
     <ProjectReference Include="..\..\Modules\Matches.Infrastructure\Matches.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Matches.Presentation\Matches.Presentation.csproj" />
+    <ProjectReference Include="..\..\Modules\MediaFiles.Infrastructure.Postgres\MediaFiles.Infrastructure.Postgres.csproj" />
+    <ProjectReference Include="..\..\Modules\MediaFiles.Presentation\MediaFiles.Presentation.csproj" />
     <ProjectReference Include="..\..\Modules\Players.Infrastructure\Players.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\Players.Presentation\Players.Presentation.csproj" />
     <ProjectReference Include="..\..\Modules\TournamentTeams.Infrastructure\TournamentTeams.Infrastructure.csproj" />
