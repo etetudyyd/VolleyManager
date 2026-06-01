@@ -4,10 +4,10 @@ import {
   CreateTournamentResponse,
   TournamentListItem,
 } from "./types";
-import { PAGE_SIZE, PaginationResponse } from "@/shared/api/types";
+import { DictionaryItemResponse, PAGE_SIZE, PaginationResponse } from "@/shared/api/types";
 import { Envelope } from "@/shared/api/envelope";
 import routes from "@/shared/routes";
-import { TournamentsFilterState } from "@/features/tournaments/model/tournaments-filter-store";
+import { TournamentDictionaryState, TournamentsFilterState } from "@/features/tournaments/model/tournaments-filter-store";
 import { infiniteQueryOptions } from "@tanstack/react-query";
 
 export type GetTournamentsRequest = {
@@ -20,6 +20,13 @@ export type GetTournamentsRequest = {
 }
 
 
+export type GetTournamentsDictionaryRequest = {
+  search?: string;
+  page: number;
+  pageSize: number;
+}
+
+
 export const tournamentsApi = {
 getTournaments: async (request: GetTournamentsRequest) => {
     const response = await apiClient.get<
@@ -28,6 +35,7 @@ getTournaments: async (request: GetTournamentsRequest) => {
 
     return unwrapEnvelope(response.data);
   },
+
   createTournament: async (request: CreateTournamentRequest) => {
     const response = await apiClient.post<Envelope<CreateTournamentResponse>>(
       routes.tournaments,
@@ -36,7 +44,16 @@ getTournaments: async (request: GetTournamentsRequest) => {
 
     return unwrapEnvelope(response.data);
   },
+
+  getTournamentsDictionary: async (request: GetTournamentsDictionaryRequest) => {
+    const response = await apiClient.get<
+      Envelope<PaginationResponse<DictionaryItemResponse>>
+    >(`${routes.tournaments}/dictionary`, { params: request });
+
+    return unwrapEnvelope(response.data);
+  },
 };
+
 export const tournamentsQueryOptions = {
   baseKey: "tournaments",
 
@@ -77,6 +94,34 @@ export const tournamentsQueryOptions = {
           sortDirection: data.pages[0]?.sortDirection ?? filter.sortDirection,
         };
       },
+    });
+  },
+
+  getTournamentDictionaryInfinityOptions: (
+    filter: TournamentDictionaryState,
+  ) => {
+    return infiniteQueryOptions({
+      queryFn: ({ pageParam }) => {
+        return tournamentsApi.getTournamentsDictionary({
+          ...filter,
+          page: pageParam,
+        });
+      },
+      queryKey: [tournamentsQueryOptions.baseKey, filter],
+      initialPageParam: 1,
+      getNextPageParam: (response) => {
+        return !response || response.page >= response.totalPages
+          ? undefined
+          : response.page + 1;
+      },
+
+      select: (data): PaginationResponse<DictionaryItemResponse> => ({
+        items: data.pages.flatMap((page) => page?.items ?? []),
+        totalItems: data.pages[0]?.totalItems ?? 0,
+        page: data.pages[0]?.page ?? 1,
+        pageSize: data.pages[0]?.pageSize ?? filter.pageSize ?? PAGE_SIZE,
+        totalPages: data.pages[0]?.totalPages ?? 0,
+      }),
     });
   },
 };

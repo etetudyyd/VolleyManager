@@ -9,7 +9,7 @@ import type {
   TournamentTeam,
 } from "./types";
 
-const DEFAULT_API_BASE_URL = "http://localhost:5080/api";
+const DEFAULT_API_BASE_URL = "http://localhost:5000/api";
 
 export class ApiRequestError extends Error {
   constructor(

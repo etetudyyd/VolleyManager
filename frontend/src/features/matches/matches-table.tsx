@@ -27,6 +27,8 @@ import {
 } from "@/shared/components/ui/table";
 import { TableShell } from "@/shared/components/ui/table-shell";
 import { formatDateTime, shortId } from "@/shared/lib/format";
+import TeamsItemSelector from "@/widgets/teams/teams-item-selector";
+import TournamentItemSelector from "@/widgets/tournaments/tournaments-item-selector";
 import { useMatchesTable } from "./model/use-matches-table";
 
 const STATUS_OPTIONS = [
@@ -165,9 +167,37 @@ export function MatchesTable() {
             <SheetDescription>Заплануйте матч між двома командами турніру.</SheetDescription>
           </SheetHeader>
           <form className="grid gap-3 px-6 pb-6" onSubmit={onCreate}>
-            <Input onChange={(event) => setForm((value) => ({ ...value, tournamentId: event.target.value }))} placeholder="ID турніру" value={form.tournamentId} />
-            <Input onChange={(event) => setForm((value) => ({ ...value, homeTournamentTeamId: event.target.value }))} placeholder="ID домашньої команди" value={form.homeTournamentTeamId} />
-            <Input onChange={(event) => setForm((value) => ({ ...value, awayTournamentTeamId: event.target.value }))} placeholder="ID гостьової команди" value={form.awayTournamentTeamId} />
+            <TournamentItemSelector
+              selectedItemsIds={form.tournamentId ? [form.tournamentId] : []}
+              onTournamentChange={(itemIds) =>
+                setForm((value) => ({
+                  ...value,
+                  tournamentId: itemIds[itemIds.length - 1] ?? "",
+                  homeTournamentTeamId: "",
+                  awayTournamentTeamId: "",
+                }))
+              }
+            />
+            <TeamsItemSelector
+              selectedItemsIds={form.homeTournamentTeamId ? [form.homeTournamentTeamId] : []}
+              excludeItemsIds={form.awayTournamentTeamId ? [form.awayTournamentTeamId] : []}
+              tournamentId={form.tournamentId || undefined}
+              disabled={!form.tournamentId}
+              onTeamChange={(itemIds) =>
+                setForm((value) => ({ ...value, homeTournamentTeamId: itemIds[itemIds.length - 1] ?? "" }))
+              }
+              placeholder="Оберіть домашню команду"
+            />
+            <TeamsItemSelector
+              selectedItemsIds={form.awayTournamentTeamId ? [form.awayTournamentTeamId] : []}
+              excludeItemsIds={form.homeTournamentTeamId ? [form.homeTournamentTeamId] : []}
+              tournamentId={form.tournamentId || undefined}
+              disabled={!form.tournamentId}
+              onTeamChange={(itemIds) =>
+                setForm((value) => ({ ...value, awayTournamentTeamId: itemIds[itemIds.length - 1] ?? "" }))
+              }
+              placeholder="Оберіть гостьову команду"
+            />
             <div className="grid gap-2 sm:grid-cols-2">
               <Input onChange={(event) => setForm((value) => ({ ...value, scheduledAt: event.target.value || null }))} type="datetime-local" value={form.scheduledAt ?? ""} />
               <Input onChange={(event) => setForm((value) => ({ ...value, court: event.target.value || null }))} placeholder="Майданчик" value={form.court ?? ""} />

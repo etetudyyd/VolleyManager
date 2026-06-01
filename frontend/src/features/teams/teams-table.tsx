@@ -27,6 +27,9 @@ import {
 } from "@/shared/components/ui/table";
 import { TableShell } from "@/shared/components/ui/table-shell";
 import { shortId } from "@/shared/lib/format";
+import PlayersItemSelector from "@/widgets/players/players-item-selector";
+import TeamsItemSelector from "@/widgets/teams/teams-item-selector";
+import TournamentItemSelector from "@/widgets/tournaments/tournaments-item-selector";
 import { useTeamsTable } from "./model/use-teams-table";
 
 const STATUS_OPTIONS = [
@@ -165,9 +168,20 @@ export function TeamsTable() {
             <SheetDescription>Створіть команду в межах турніру.</SheetDescription>
           </SheetHeader>
           <form className="grid gap-3 px-6 pb-6" onSubmit={onCreate}>
-            <Input onChange={(event) => setForm((value) => ({ ...value, tournamentId: event.target.value }))} placeholder="ID турніру" value={form.tournamentId} />
+            <TournamentItemSelector
+              selectedItemsIds={form.tournamentId ? [form.tournamentId] : []}
+              onTournamentChange={(itemIds) =>
+                setForm((value) => ({ ...value, tournamentId: itemIds[itemIds.length - 1] ?? "" }))
+              }
+            />
             <Input onChange={(event) => setForm((value) => ({ ...value, name: event.target.value }))} placeholder="Назва команди" value={form.name} />
-            <Input onChange={(event) => setForm((value) => ({ ...value, captainPlayerId: event.target.value || null }))} placeholder="ID капітана, необов'язково" value={form.captainPlayerId ?? ""} />
+            <PlayersItemSelector
+              selectedItemsIds={form.captainPlayerId ? [form.captainPlayerId] : []}
+              onPlayerChange={(itemIds) =>
+                setForm((value) => ({ ...value, captainPlayerId: itemIds[itemIds.length - 1] ?? null }))
+              }
+              placeholder="Оберіть капітана"
+            />
             <Button disabled={createMutation.isPending || isCreateFormIncomplete} type="submit">
               <Plus aria-hidden />
               Створити команду
@@ -183,8 +197,18 @@ export function TeamsTable() {
             <SheetDescription>Додайте гравця до складу команди.</SheetDescription>
           </SheetHeader>
           <form className="grid gap-3 px-6 pb-6" onSubmit={onAddPlayer}>
-            <Input onChange={(event) => setPlayerForm((value) => ({ ...value, teamId: event.target.value }))} placeholder="ID команди" value={playerForm.teamId} />
-            <Input onChange={(event) => setPlayerForm((value) => ({ ...value, playerId: event.target.value }))} placeholder="ID гравця" value={playerForm.playerId} />
+            <TeamsItemSelector
+              selectedItemsIds={playerForm.teamId ? [playerForm.teamId] : []}
+              onTeamChange={(itemIds) =>
+                setPlayerForm((value) => ({ ...value, teamId: itemIds[itemIds.length - 1] ?? "" }))
+              }
+            />
+            <PlayersItemSelector
+              selectedItemsIds={playerForm.playerId ? [playerForm.playerId] : []}
+              onPlayerChange={(itemIds) =>
+                setPlayerForm((value) => ({ ...value, playerId: itemIds[itemIds.length - 1] ?? "" }))
+              }
+            />
             <label className="flex items-center gap-2 text-sm">
               <input checked={playerForm.isCaptain} onChange={(event) => setPlayerForm((value) => ({ ...value, isCaptain: event.target.checked }))} type="checkbox" />
               Капітан

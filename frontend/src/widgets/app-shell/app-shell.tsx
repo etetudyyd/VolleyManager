@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Menu } from "lucide-react";
+import { Menu, UserRound } from "lucide-react";
 import { AppSidebar } from "@/shared/components/sidebar/app-sidebar";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -29,7 +29,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             </Link>
             <Button asChild className="ml-auto hidden sm:inline-flex" size="sm" variant="outline">
-              <Link href="/profile">Профіль</Link>
+              <Link href="/profile"><UserRound /></Link>
             </Button>
           </div>
         </header>

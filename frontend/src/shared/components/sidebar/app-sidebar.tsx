@@ -20,7 +20,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -35,7 +34,6 @@ const items = [
   { label: "Команди", icon: UsersRound, href: routes.teams },
   { label: "Матчі", icon: CalendarDays, href: routes.matches },
   { label: "Гравці", icon: Dumbbell, href: routes.players },
-  { label: "Профіль", icon: UserRound, href: routes.profile },
   { label: "Вхід", icon: LogIn, href: routes.login },
 ];
 
@@ -45,7 +43,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="p-3">
+      <SidebarHeader className="p-3 group-data-[collapsible=icon]:hidden">
         <Link
           className="flex min-h-12 items-center gap-3 rounded-md px-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           href="/"
@@ -65,7 +63,6 @@ export function AppSidebar() {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Навігація</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {items.map((item) => {
@@ -84,12 +81,14 @@ export function AppSidebar() {
                       tooltip={item.label}
                     >
                       <Link
-                        className="flex w-full items-center gap-2"
+                        className="flex w-full items-center gap-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0"
                         href={item.href}
                         onClick={() => setOpenMobile(false)}
                       >
                         <Icon aria-hidden />
-                        <span>{item.label}</span>
+                        <span className="group-data-[collapsible=icon]:hidden">
+                          {item.label}
+                        </span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>

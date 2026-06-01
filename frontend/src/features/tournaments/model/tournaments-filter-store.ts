@@ -28,6 +28,12 @@ const initialState: TournamentsFilterState = {
   sortDirection: "asc",
 };
 
+export type TournamentDictionaryState = {
+  search?: string;
+  tournamentsIds?: string[];
+  pageSize: number;
+};
+
 const useTournamentsFilterStore = create<TournamentsFilterStore>()(
   persist(
     (set) => ({
