@@ -1,0 +1,16 @@
+global using Amazon;
+global using Amazon.S3;
+global using Amazon.S3.Model;
+global using Amazon.S3.Util;
+global using CSharpFunctionalExtensions;
+global using Microsoft.Extensions.Configuration;
+global using Microsoft.Extensions.DependencyInjection;
+global using Microsoft.Extensions.Hosting;
+global using Microsoft.Extensions.Logging;
+global using Microsoft.Extensions.Options;
+global using MediaFiles.Application.FilesStorage;
+global using MediaFiles.Application.Models;
+global using MediaFiles.Contracts.Dtos;
+global using MediaFiles.Domain;
+global using MediaFiles.Domain.VOs;
+global using SharedKernel;

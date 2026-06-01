@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Auth.Infrastructure.Persistence;
 using Matches.Infrastructure.Persistence;
+using MediaFiles.Infrastructure.Postgres;
 using Microsoft.Extensions.DependencyInjection;
 using Players.Domain;
 using Players.Infrastructure.Persistence;
@@ -65,6 +66,13 @@ public abstract class VolleyManagerBaseTests : IClassFixture<VolleyManagerTestWe
     {
         await using AsyncServiceScope scope = Services.CreateAsyncScope();
         MatchesDbContext dbContext = scope.ServiceProvider.GetRequiredService<MatchesDbContext>();
+        return await action(dbContext);
+    }
+
+    protected async Task<T> ExecuteInMediaFilesDb<T>(Func<MediaFilesDbContext, Task<T>> action)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        MediaFilesDbContext dbContext = scope.ServiceProvider.GetRequiredService<MediaFilesDbContext>();
         return await action(dbContext);
     }
 

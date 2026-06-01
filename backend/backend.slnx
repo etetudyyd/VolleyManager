@@ -16,6 +16,14 @@
     <Project Path="Modules/Matches.Infrastructure/Matches.Infrastructure.csproj" />
     <Project Path="Modules/Matches.Presentation/Matches.Presentation.csproj" />
   </Folder>
+  <Folder Name="/Modules/MediaFiles/">
+    <Project Path="Modules/MediaFiles.Application/MediaFiles.Application.csproj" />
+    <Project Path="Modules/MediaFiles.Contracts/MediaFiles.Contracts.csproj" />
+    <Project Path="Modules/MediaFiles.Domain/MediaFiles.Domain.csproj" />
+    <Project Path="Modules/MediaFiles.Infrastructure.Postgres/MediaFiles.Infrastructure.Postgres.csproj" />
+    <Project Path="Modules/MediaFiles.Infrastructure.S3/MediaFiles.Infrastructure.S3.csproj" />
+    <Project Path="Modules/MediaFiles.Presentation/MediaFiles.Presentation.csproj" />
+  </Folder>
   <Folder Name="/Modules/Players/">
     <Project Path="Modules/Players.Application/Players.Application.csproj" />
     <Project Path="Modules/Players.Contracts/Players.Contracts.csproj" />

@@ -1,6 +1,7 @@
 using Auth.Infrastructure.Persistence;
 using System.Data.Common;
 using Matches.Infrastructure.Persistence;
+using MediaFiles.Infrastructure.Postgres;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -38,6 +39,7 @@ public sealed class VolleyManagerTestWebFactory : WebApplicationFactory<Program>
         await scope.ServiceProvider.GetRequiredService<PlayersDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<TournamentTeamsDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<MatchesDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<MediaFilesDbContext>().Database.MigrateAsync();
 
         _dbConnection = new NpgsqlConnection(_dbContainer.GetConnectionString());
         await _dbConnection.OpenAsync();
@@ -101,6 +103,11 @@ public sealed class VolleyManagerTestWebFactory : WebApplicationFactory<Program>
                 options => options.UseNpgsql(
                     connectionString,
                     npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__ef_migrations_history", "matches")));
+            ReplaceDbContext<MediaFilesDbContext>(
+                services,
+                options => options.UseNpgsql(
+                    connectionString,
+                    npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__ef_migrations_history", "media_files")));
         });
     }
 
@@ -118,6 +125,7 @@ public sealed class VolleyManagerTestWebFactory : WebApplicationFactory<Program>
                     "players",
                     "tournament_teams",
                     "tournaments",
+                    "media_files",
                 ],
             });
     }

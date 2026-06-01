@@ -1,0 +1,17 @@
+global using Core.Abstractions;
+global using Core.Validation;
+global using CSharpFunctionalExtensions;
+global using FluentValidation;
+global using Microsoft.AspNetCore.Http;
+global using Microsoft.EntityFrameworkCore;
+global using Microsoft.Extensions.DependencyInjection;
+global using Microsoft.Extensions.Logging;
+global using MediaFiles.Application;
+global using MediaFiles.Contracts.Dtos;
+global using MediaFiles.Contracts.Requests;
+global using MediaFiles.Contracts.Responses;
+global using MediaFiles.Domain;
+global using MediaFiles.Domain.Assets;
+global using MediaFiles.Domain.Types;
+global using MediaFiles.Domain.VOs;
+global using SharedKernel;

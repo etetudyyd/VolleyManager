@@ -1,0 +1,10 @@
+global using CSharpFunctionalExtensions;
+global using Framework.Endpoints;
+global using MediaFiles.Contracts.Dtos;
+global using MediaFiles.Contracts.Requests;
+global using MediaFiles.Contracts.Responses;
+global using Microsoft.AspNetCore.Http;
+global using Microsoft.AspNetCore.Mvc;
+global using Microsoft.Extensions.Configuration;
+global using Microsoft.Extensions.DependencyInjection;
+global using SharedKernel;
