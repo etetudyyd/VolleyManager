@@ -1,9 +1,11 @@
 using Auth.Application.Abstractions;
+using Auth.Contracts;
 using Auth.Contracts.Responses;
 using Auth.Domain;
 using CSharpFunctionalExtensions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using SharedKernel;
 
 namespace Auth.Infrastructure.Security;
@@ -11,13 +13,16 @@ namespace Auth.Infrastructure.Security;
 public sealed class IdentityUserRegistrationService : IUserRegistrationService
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IConfiguration _configuration;
     private readonly TimeProvider _timeProvider;
 
     public IdentityUserRegistrationService(
         UserManager<ApplicationUser> userManager,
+        IConfiguration configuration,
         TimeProvider timeProvider)
     {
         _userManager = userManager;
+        _configuration = configuration;
         _timeProvider = timeProvider;
     }
 
@@ -57,6 +62,26 @@ public sealed class IdentityUserRegistrationService : IUserRegistrationService
                 new ErrorMessage(error.Code, error.Description)));
         }
 
-        return new AuthResponse(UserResponseMapper.FromUser(user));
+        string roleName = IsAdminEmail(trimmedEmail) ? AuthRoleNames.ADMIN : AuthRoleNames.USER;
+        IdentityResult roleResult = await _userManager.AddToRoleAsync(user, roleName);
+        if (!roleResult.Succeeded)
+        {
+            return UserErrors.RegistrationFailed(roleResult.Errors.Select(error =>
+                new ErrorMessage(error.Code, error.Description)));
+        }
+
+        return new AuthResponse(UserResponseMapper.FromUser(user, [roleName]));
+    }
+
+    private bool IsAdminEmail(string email)
+    {
+        string[] adminEmails = _configuration
+            .GetSection("Auth:AdminEmails")
+            .Get<string[]>() ?? [];
+
+        return adminEmails.Any(adminEmail => string.Equals(
+            adminEmail,
+            email,
+            StringComparison.OrdinalIgnoreCase));
     }
 }

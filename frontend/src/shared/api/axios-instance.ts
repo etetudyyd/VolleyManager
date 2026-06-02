@@ -1,6 +1,7 @@
 import axios from "axios";
 import type { Envelope } from "./envelope";
 import { EnvelopeError, type ApiError } from "./errors";
+import routes from "@/shared/routes";
 
 const DEFAULT_API_BASE_URL = "/api";
 
@@ -74,6 +75,10 @@ apiClient.interceptors.response.use(
     return response;
   },
   (error) => {
+    if (error.response?.status === 403 && typeof window !== "undefined" && window.location.pathname !== routes.forbidden) {
+      window.location.assign(routes.forbidden);
+    }
+
     const apiError = getEnvelopeError(error.response?.data);
 
     if (apiError) {

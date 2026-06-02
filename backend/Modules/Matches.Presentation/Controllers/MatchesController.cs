@@ -1,7 +1,9 @@
+using Auth.Contracts;
 using Matches.Contracts.Requests;
 using Matches.Contracts.Responses;
 using Matches.Domain;
 using Matches.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel;
@@ -71,6 +73,7 @@ public sealed class MatchesController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = AuthRoleNames.ADMIN)]
     public async Task<IActionResult> Create([FromBody] CreateMatchRequest request, CancellationToken cancellationToken)
     {
         CSharpFunctionalExtensions.Result<Match, Error> result = Match.Create(
@@ -93,6 +96,7 @@ public sealed class MatchesController : ControllerBase
     }
 
     [HttpPut("{id:guid}/score")]
+    [Authorize(Roles = AuthRoleNames.ADMIN)]
     public async Task<IActionResult> UpdateScore(Guid id, [FromBody] UpdateMatchScoreRequest request, CancellationToken cancellationToken)
     {
         Match? match = await _dbContext.Matches

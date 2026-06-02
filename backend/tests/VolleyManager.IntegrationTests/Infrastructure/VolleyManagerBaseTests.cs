@@ -1,8 +1,12 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using Auth.Contracts;
+using Auth.Contracts.Requests;
 using Auth.Infrastructure.Persistence;
+using Auth.Infrastructure.Security;
 using Matches.Infrastructure.Persistence;
 using MediaFiles.Infrastructure.Postgres;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Players.Domain;
 using Players.Infrastructure.Persistence;
@@ -82,6 +86,34 @@ public abstract class VolleyManagerBaseTests : IClassFixture<VolleyManagerTestWe
         await using AsyncServiceScope scope = Services.CreateAsyncScope();
         THandler handler = scope.ServiceProvider.GetRequiredService<THandler>();
         return await action(handler);
+    }
+
+    protected async Task AuthenticateAsAdmin()
+    {
+        const string password = "SecurePass123";
+        string email = $"admin-{Guid.CreateVersion7():N}@example.com";
+
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        UserManager<ApplicationUser> userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        ApplicationUser user = new()
+        {
+            Id = Guid.CreateVersion7(),
+            UserName = email,
+            Email = email,
+            FirstName = "Admin",
+            LastName = "User",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+        };
+
+        IdentityResult createResult = await userManager.CreateAsync(user, password);
+        Assert.True(createResult.Succeeded, string.Join(", ", createResult.Errors.Select(error => error.Description)));
+
+        IdentityResult roleResult = await userManager.AddToRoleAsync(user, AuthRoleNames.ADMIN);
+        Assert.True(roleResult.Succeeded, string.Join(", ", roleResult.Errors.Select(error => error.Description)));
+
+        HttpResponseMessage loginResponse = await Client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, password));
+        Assert.Equal(System.Net.HttpStatusCode.OK, loginResponse.StatusCode);
     }
 
     protected static async Task<Envelope<T>> ReadEnvelope<T>(HttpResponseMessage response)

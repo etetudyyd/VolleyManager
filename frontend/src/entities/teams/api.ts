@@ -2,7 +2,7 @@ import { infiniteQueryOptions } from "@tanstack/react-query";
 import { apiClient, unwrapEnvelope } from "@/shared/api/axios-instance";
 import { Envelope } from "@/shared/api/envelope";
 import { PAGE_SIZE, PaginationResponse } from "@/shared/api/types";
-import { TournamentTeam, TournamentTeamPlayer } from "./types";
+import { TournamentTeam, TournamentTeamJoinRequest, TournamentTeamPlayer, TournamentTeamRoster } from "./types";
 
 const TEAMS_API_PATH = "/tournament-teams";
 
@@ -26,6 +26,14 @@ export type AddTeamPlayerPayload = {
   isCaptain: boolean;
 };
 
+export type UpdateTeamPayload = {
+  name: string;
+};
+
+export type UpdateTeamPaymentStatusPayload = {
+  paymentStatus: string;
+};
+
 export const teamsApi = {
   getTeams: async (request: TeamsFilter & { page?: number }) => {
     const response = await apiClient.get<Envelope<PaginationResponse<TournamentTeam>>>(
@@ -41,12 +49,61 @@ export const teamsApi = {
     return unwrapEnvelope(response.data);
   },
 
+  updateTeam: async (teamId: string, request: UpdateTeamPayload) => {
+    const response = await apiClient.put<Envelope<TournamentTeam>>(`${TEAMS_API_PATH}/${teamId}`, request);
+    return unwrapEnvelope(response.data);
+  },
+
+  updatePaymentStatus: async (teamId: string, request: UpdateTeamPaymentStatusPayload) => {
+    const response = await apiClient.put<Envelope<TournamentTeam>>(`${TEAMS_API_PATH}/${teamId}/payment-status`, request);
+    return unwrapEnvelope(response.data);
+  },
+
   addPlayer: async (teamId: string, request: AddTeamPlayerPayload) => {
     const response = await apiClient.post<Envelope<TournamentTeamPlayer>>(
       `${TEAMS_API_PATH}/${teamId}/players`,
       request,
     );
 
+    return unwrapEnvelope(response.data);
+  },
+
+  removePlayer: async (teamId: string, playerId: string) => {
+    await apiClient.delete(`${TEAMS_API_PATH}/${teamId}/players/${playerId}`);
+  },
+
+  getRosters: async (tournamentId: string) => {
+    const response = await apiClient.get<Envelope<TournamentTeamRoster[]>>(
+      `${TEAMS_API_PATH}/tournaments/${tournamentId}/rosters`,
+    );
+    return unwrapEnvelope(response.data);
+  },
+
+  requestToJoin: async (teamId: string) => {
+    const response = await apiClient.post<Envelope<TournamentTeamJoinRequest>>(
+      `${TEAMS_API_PATH}/${teamId}/join-requests`,
+    );
+    return unwrapEnvelope(response.data);
+  },
+
+  getJoinRequests: async (teamId: string) => {
+    const response = await apiClient.get<Envelope<TournamentTeamJoinRequest[]>>(
+      `${TEAMS_API_PATH}/${teamId}/join-requests`,
+    );
+    return unwrapEnvelope(response.data);
+  },
+
+  approveJoinRequest: async (requestId: string) => {
+    const response = await apiClient.post<Envelope<TournamentTeamJoinRequest>>(
+      `${TEAMS_API_PATH}/join-requests/${requestId}/approve`,
+    );
+    return unwrapEnvelope(response.data);
+  },
+
+  rejectJoinRequest: async (requestId: string) => {
+    const response = await apiClient.post<Envelope<TournamentTeamJoinRequest>>(
+      `${TEAMS_API_PATH}/join-requests/${requestId}/reject`,
+    );
     return unwrapEnvelope(response.data);
   },
 };

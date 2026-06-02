@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircleIcon, ArrowUpRight, Plus, Search, X } from "lucide-react";
 import { z } from "zod";
 
 import { CreateTournamentRequest } from "@/entities/tournaments/types";
 import { tournamentsApi, tournamentsQueryOptions } from "@/entities/tournaments/api";
+import { getCurrentUser } from "@/entities/auth/api";
+import { isAdmin } from "@/entities/auth/roles";
 import { AvatarThumbnail } from "@/features/media-files/avatar-thumbnail";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
@@ -129,6 +131,8 @@ export function TournamentsTable() {
 
   const { tournaments, totalItems, isPending, error, isError, cursorRef, isFetchingNextPage } =
     useTournamentsList(filters);
+  const currentUserQuery = useQuery({ queryKey: ["auth", "me"], queryFn: getCurrentUser, retry: false });
+  const canCreateTournament = isAdmin(currentUserQuery.data);
 
   const createMutation = useMutation({
     mutationFn: (payload: CreateTournamentRequest) =>
@@ -189,10 +193,12 @@ export function TournamentsTable() {
               <option value="desc">За спаданням</option>
             </select>
           </div>
-          <Button onClick={() => setIsCreateOpen(true)} type="button">
-            <Plus aria-hidden />
-            Новий турнір
-          </Button>
+          {canCreateTournament ? (
+            <Button onClick={() => setIsCreateOpen(true)} type="button">
+              <Plus aria-hidden />
+              Новий турнір
+            </Button>
+          ) : null}
         </div>
         {hasActiveFilters ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -227,6 +233,7 @@ export function TournamentsTable() {
             <SheetTitle>Новий турнір</SheetTitle>
             <SheetDescription>Заповніть параметри турніру.</SheetDescription>
           </SheetHeader>
+          
           <form className="grid gap-3 px-6 pb-6" noValidate onSubmit={onSubmit}>
             <label className="grid gap-1">
               <Input aria-invalid={Boolean(fieldErrors.title)} onChange={(event) => setForm((value) => ({ ...value, title: event.target.value }))} placeholder="Назва турніру" value={form.title} />

@@ -81,6 +81,8 @@ public sealed class IdentityUserSignInService : IUserSignInService
 
         await _signInManager.SignInWithClaimsAsync(user, properties, claims);
 
-        return new AuthResponse(UserResponseMapper.FromUser(user));
+        IList<string> roles = await _userManager.GetRolesAsync(user);
+
+        return new AuthResponse(UserResponseMapper.FromUser(user, roles.ToArray()));
     }
 }

@@ -3,6 +3,12 @@ export type AuthUser = {
   email: string;
   firstName: string;
   lastName: string;
+  roles: string[];
+};
+
+export type UpdateCurrentUserRequest = {
+  firstName: string;
+  lastName: string;
 };
 
 export type AuthResponse = {

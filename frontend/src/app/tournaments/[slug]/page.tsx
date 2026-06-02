@@ -3,6 +3,7 @@ import { ArrowLeft, CalendarClock, Clock3, MapPin, Swords } from "lucide-react";
 import { getMatches, getTournamentDetails, getTournamentTeams } from "@/shared/api/client";
 import type { Match, TournamentTeam } from "@/shared/api/types";
 import { AvatarUploader } from "@/features/media-files/avatar-uploader";
+import { TournamentRegistrationPanel } from "@/features/tournament-teams/tournament-registration-panel";
 import { formatDate, formatDateTime, formatMoney, shortId } from "@/shared/lib/format";
 import { Badge } from "@/shared/components/ui/badge";
 import { ButtonLink } from "@/shared/components/ui/button";
@@ -75,17 +76,21 @@ export default async function TournamentDetailsPage({
             />
           </div>
           <dl className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3">
-            <Info label="Початок" value={formatDate(tournament.startsAt)} />
-            <Info label="Завершення" value={formatDate(tournament.endsAt)} />
-            <Info label="Дедлайн реєстрації" value={formatDate(tournament.registrationDeadline)} />
+            <Info label="Дата проведення" value={formatDateTime(tournament.startsAt)} />
+            <Info label="Дедлайн реєстрації" value={formatDateTime(tournament.registrationDeadline)} />
             <Info label="Максимум команд" value={String(tournament.maxTeams)} />
-            <Info label="Гравців у команді" value={String(tournament.maxPlayersPerTeam)} />
-            <Info label="Груп на команду" value={String(tournament.maxGroupsPerTeam)} />
+            <Info label="Груп" value={String(tournament.maxGroupsPerTeam)} />
             <Info label="Тип" value={tournament.tournamentType} />
             <Info label="Внесок" value={formatMoney(tournament.registrationFee)} />
-            <Info label="ID" value={tournament.id} mono />
+        
           </dl>
         </section>
+
+        <TournamentRegistrationPanel
+          maxTeams={tournament.maxTeams}
+          registrationDeadline={tournament.registrationDeadline}
+          tournamentId={tournament.id}
+        />
 
         <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
           <Card>

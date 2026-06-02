@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Edit3, Eye, Plus, Save, Search, Trash2 } from "lucide-react";
 
 import { PlayerPayload, playersApi, playersQueryOptions } from "@/entities/players/api";
 import { Player } from "@/entities/players/types";
+import { getCurrentUser } from "@/entities/auth/api";
+import { isAdmin } from "@/entities/auth/roles";
 import { AvatarThumbnail } from "@/features/media-files/avatar-thumbnail";
 import { Button } from "@/shared/components/ui/button";
 import { EmptyState } from "@/shared/components/ui/empty-state";
@@ -73,6 +75,8 @@ export function PlayersTable() {
       sortBy,
       sortDirection,
     });
+  const currentUserQuery = useQuery({ queryKey: ["auth", "me"], queryFn: getCurrentUser, retry: false });
+  const canManagePlayers = isAdmin(currentUserQuery.data);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: [playersQueryOptions.baseKey] });
 
@@ -158,11 +162,7 @@ export function PlayersTable() {
               <option value="asc">За зростанням</option>
               <option value="desc">За спаданням</option>
             </select>
-          </div>
-          <Button onClick={openCreateForm} type="button">
-            <Plus aria-hidden />
-            Новий гравець
-          </Button>
+          </div>       
         </div>
         {message ? <p className="text-sm text-success">{message}</p> : null}
         {mutationError ? <p className="text-sm text-danger">{mutationError}</p> : null}
@@ -237,14 +237,18 @@ export function PlayersTable() {
                           <span className="sr-only">Переглянути профіль</span>
                         </Link>
                       </Button>
-                      <Button onClick={() => openEditForm(player)} size="icon-sm" variant="outline">
-                        <Edit3 aria-hidden />
-                        <span className="sr-only">Редагувати</span>
-                      </Button>
-                      <Button disabled={deleteMutation.isPending} onClick={() => deleteMutation.mutate(player.id)} size="icon-sm" variant="destructive">
-                        <Trash2 aria-hidden />
-                        <span className="sr-only">Видалити</span>
-                      </Button>
+                      {canManagePlayers ? (
+                        <>
+                          <Button onClick={() => openEditForm(player)} size="icon-sm" variant="outline">
+                            <Edit3 aria-hidden />
+                            <span className="sr-only">Редагувати</span>
+                          </Button>
+                          <Button disabled={deleteMutation.isPending} onClick={() => deleteMutation.mutate(player.id)} size="icon-sm" variant="destructive">
+                            <Trash2 aria-hidden />
+                            <span className="sr-only">Видалити</span>
+                          </Button>
+                        </>
+                      ) : null}
                     </div>
                   </TableCell>
                 </TableRow>

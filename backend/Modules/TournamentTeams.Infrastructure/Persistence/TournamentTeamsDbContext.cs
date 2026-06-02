@@ -14,6 +14,8 @@ public sealed class TournamentTeamsDbContext : DbContext
 
     public DbSet<TournamentTeamPlayer> TournamentTeamPlayers => Set<TournamentTeamPlayer>();
 
+    public DbSet<TournamentTeamJoinRequest> TournamentTeamJoinRequests => Set<TournamentTeamJoinRequest>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -21,5 +23,6 @@ public sealed class TournamentTeamsDbContext : DbContext
         modelBuilder.HasDefaultSchema("tournament_teams");
         modelBuilder.ApplyConfiguration(new TournamentTeamConfiguration());
         modelBuilder.ApplyConfiguration(new TournamentTeamPlayerConfiguration());
+        modelBuilder.ApplyConfiguration(new TournamentTeamJoinRequestConfiguration());
     }
 }

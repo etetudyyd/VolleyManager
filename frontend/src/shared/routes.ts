@@ -7,6 +7,7 @@ const routes = {
   login: "/login",
   register: "/register",
   profile: "/profile",
+  forbidden: "/forbidden",
 };
 
 export default routes;
