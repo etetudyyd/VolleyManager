@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { CreateTournamentRequest } from "@/entities/tournaments/types";
 import { tournamentsApi, tournamentsQueryOptions } from "@/entities/tournaments/api";
+import { AvatarThumbnail } from "@/features/media-files/avatar-thumbnail";
 import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { EmptyState } from "@/shared/components/ui/empty-state";
@@ -295,7 +296,17 @@ export function TournamentsTable() {
             <TableBody>
               {tournaments.map((tournament) => (
                 <TableRow key={tournament.id}>
-                  <TableCell className="font-medium">{tournament.title}</TableCell>
+                  <TableCell>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <AvatarThumbnail
+                        alt={tournament.title}
+                        fallback={getInitials(tournament.title)}
+                        ownerId={tournament.id}
+                        ownerType="tournament"
+                      />
+                      <span className="min-w-0 font-medium">{tournament.title}</span>
+                    </div>
+                  </TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">{tournament.slug}</TableCell>
                   <TableCell><StatusBadge status={tournament.status} /></TableCell>
                   <TableCell className="text-muted-foreground">{formatDate(tournament.startsAt)} - {formatDate(tournament.endsAt)}</TableCell>
@@ -320,4 +331,13 @@ export function TournamentsTable() {
       </div>
     </TableShell>
   );
+}
+
+function getInitials(title: string) {
+  const words = title.split(/\s+/).filter(Boolean);
+  return words
+    .slice(0, 2)
+    .map((word) => word.at(0))
+    .join("")
+    .toUpperCase() || "VM";
 }
