@@ -17,6 +17,7 @@ public sealed class TournamentTeamConfiguration : IEntityTypeConfiguration<Tourn
         builder.Property(team => team.Name).HasColumnName("name").HasMaxLength(160).IsRequired();
         builder.Property(team => team.CaptainPlayerId).HasColumnName("captain_player_id");
         builder.Property(team => team.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(64).IsRequired();
+        builder.Property(team => team.PaymentStatus).HasColumnName("payment_status").HasConversion<string>().HasMaxLength(64).IsRequired();
         builder.Property(team => team.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(team => team.UpdatedAt).HasColumnName("updated_at").IsRequired();
         builder.HasIndex(team => new { team.TournamentId, team.Name }).IsUnique();

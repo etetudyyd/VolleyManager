@@ -18,6 +18,8 @@ public sealed class TournamentTeamFeatureTests : VolleyManagerBaseTests
     [Fact]
     public async Task CreateTournamentTeam_WithValidRequest_CreatesTeam()
     {
+        await AuthenticateAsAdmin();
+
         Guid tournamentId = await CreateTournamentValid();
         Guid captainId = await CreatePlayerValid();
         CreateTournamentTeamRequest request = new(tournamentId, "Avangard", captainId);
@@ -57,6 +59,8 @@ public sealed class TournamentTeamFeatureTests : VolleyManagerBaseTests
     [Fact]
     public async Task AddPlayer_WithExistingTeam_CreatesRosterEntry()
     {
+        await AuthenticateAsAdmin();
+
         Guid tournamentId = await CreateTournamentValid();
         Guid playerId = await CreatePlayerValid();
         Guid teamId = await CreateTournamentTeamValid(tournamentId);
@@ -78,6 +82,8 @@ public sealed class TournamentTeamFeatureTests : VolleyManagerBaseTests
     [Fact]
     public async Task AddPlayer_WithMissingTeam_ReturnsNotFound()
     {
+        await AuthenticateAsAdmin();
+
         AddTournamentTeamPlayerRequest request = new(Guid.CreateVersion7(), false);
 
         HttpResponseMessage response = await Client.PostAsJsonAsync($"/api/tournament-teams/{Guid.CreateVersion7()}/players", request);

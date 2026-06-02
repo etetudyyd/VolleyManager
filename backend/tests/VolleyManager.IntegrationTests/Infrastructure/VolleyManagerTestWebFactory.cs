@@ -1,6 +1,8 @@
 using Auth.Infrastructure.Persistence;
+using Auth.Infrastructure.Security;
 using System.Data.Common;
 using Matches.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
 using MediaFiles.Infrastructure.Postgres;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -40,6 +42,7 @@ public sealed class VolleyManagerTestWebFactory : WebApplicationFactory<Program>
         await scope.ServiceProvider.GetRequiredService<TournamentTeamsDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<MatchesDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<MediaFilesDbContext>().Database.MigrateAsync();
+        await AuthRoleSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>());
 
         _dbConnection = new NpgsqlConnection(_dbContainer.GetConnectionString());
         await _dbConnection.OpenAsync();
@@ -59,8 +62,11 @@ public sealed class VolleyManagerTestWebFactory : WebApplicationFactory<Program>
         await _dbContainer.DisposeAsync();
     }
 
-    public async Task ResetDatabaseAsync() =>
+    public async Task ResetDatabaseAsync()
+    {
         await _respawner.ResetAsync(_dbConnection);
+        await SeedRolesAsync();
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -128,6 +134,12 @@ public sealed class VolleyManagerTestWebFactory : WebApplicationFactory<Program>
                     "media_files",
                 ],
             });
+    }
+
+    private async Task SeedRolesAsync()
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        await AuthRoleSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>());
     }
 
     private static void ReplaceDbContext<TContext>(

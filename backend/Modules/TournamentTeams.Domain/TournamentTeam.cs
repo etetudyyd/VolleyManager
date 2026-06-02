@@ -9,6 +9,7 @@ public sealed class TournamentTeam
     {
         Name = string.Empty;
         Status = TournamentTeamStatus.Submitted;
+        PaymentStatus = TournamentTeamPaymentStatus.Unpaid;
     }
 
     private TournamentTeam(Guid id, Guid tournamentId, string name, Guid? captainPlayerId, DateTimeOffset createdAt)
@@ -18,6 +19,7 @@ public sealed class TournamentTeam
         Name = name;
         CaptainPlayerId = captainPlayerId;
         Status = TournamentTeamStatus.Submitted;
+        PaymentStatus = TournamentTeamPaymentStatus.Unpaid;
         CreatedAt = createdAt;
         UpdatedAt = createdAt;
     }
@@ -27,6 +29,7 @@ public sealed class TournamentTeam
     public string Name { get; private set; }
     public Guid? CaptainPlayerId { get; private set; }
     public TournamentTeamStatus Status { get; private set; }
+    public TournamentTeamPaymentStatus PaymentStatus { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
@@ -44,6 +47,32 @@ public sealed class TournamentTeam
 
         return new TournamentTeam(Guid.CreateVersion7(), tournamentId, name.Trim(), captainPlayerId, timeProvider.GetUtcNow());
     }
+
+    public UnitResult<Error> Rename(string name, TimeProvider timeProvider)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return TournamentTeamErrors.NameIsRequired;
+        }
+
+        Name = name.Trim();
+        UpdatedAt = timeProvider.GetUtcNow();
+
+        return UnitResult.Success<Error>();
+    }
+
+    public UnitResult<Error> SetPaymentStatus(string paymentStatus, TimeProvider timeProvider)
+    {
+        if (!Enum.TryParse(paymentStatus.Trim(), ignoreCase: true, out TournamentTeamPaymentStatus parsed))
+        {
+            return TournamentTeamErrors.PaymentStatusIsInvalid;
+        }
+
+        PaymentStatus = parsed;
+        UpdatedAt = timeProvider.GetUtcNow();
+
+        return UnitResult.Success<Error>();
+    }
 }
 
 public enum TournamentTeamStatus
@@ -54,6 +83,13 @@ public enum TournamentTeamStatus
     Cancelled,
 }
 
+public enum TournamentTeamPaymentStatus
+{
+    Unpaid,
+    Pending,
+    Paid,
+}
+
 public static class TournamentTeamErrors
 {
     public static Error TournamentIdIsRequired =>
@@ -62,6 +98,18 @@ public static class TournamentTeamErrors
     public static Error NameIsRequired =>
         Error.Validation("tournamentTeam.name.required", "Tournament team name is required.", "name");
 
+    public static Error PaymentStatusIsInvalid =>
+        Error.Validation("tournamentTeam.paymentStatus.invalid", "Tournament team payment status is invalid.", "paymentStatus");
+
     public static Error NotFound(Guid id) =>
         Error.NotFound("tournamentTeam.notFound", $"Tournament team '{id}' was not found.", "id");
+
+    public static Error RegistrationDeadlinePassed =>
+        Error.Authorization("tournamentTeam.registrationDeadline.passed", "Registration deadline has passed.");
+
+    public static Error Forbidden =>
+        Error.Authorization("tournamentTeam.forbidden", "You do not have permission to manage this team.");
+
+    public static Error PlayerAlreadyInTournamentTeam =>
+        Error.Conflict("tournamentTeam.player.alreadyInTeam", "Player is already in a team for this tournament.");
 }

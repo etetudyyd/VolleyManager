@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Auth.Contracts;
 using Auth.Application.Features.UseCases;
 using Auth.Contracts.Requests;
 using Auth.Contracts.Responses;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SharedKernel;
 
@@ -17,8 +19,6 @@ namespace Auth.Presentation.Controllers;
 [Route("api/auth")]
 public sealed class AuthController : ControllerBase
 {
-    private const int FULL_NAME_PARTS_LIMIT = 2;
-
     [HttpPost("register")]
     public async Task<IActionResult> Register(
         [FromBody] RegisterUserRequest request,
@@ -55,8 +55,10 @@ public sealed class AuthController : ControllerBase
 
     [Authorize]
     [HttpGet("me")]
-    public IActionResult GetCurrentUser(
-        [FromServices] IOptions<IdentityOptions> identityOptions)
+    public async Task<IActionResult> GetCurrentUser(
+        [FromServices] IOptions<IdentityOptions> identityOptions,
+        [FromServices] UserManager<Auth.Infrastructure.Security.ApplicationUser> userManager,
+        CancellationToken cancellationToken)
     {
         IdentityOptions options = identityOptions.Value;
         string? userIdValue = User.FindFirstValue(options.ClaimsIdentity.UserIdClaimType);
@@ -65,15 +67,72 @@ public sealed class AuthController : ControllerBase
             return Error(SharedKernel.Error.Authentication("auth.token.invalid", "Access token is invalid."));
         }
 
-        string email = User.FindFirstValue(options.ClaimsIdentity.EmailClaimType)
-            ?? User.FindFirstValue("email")
-            ?? string.Empty;
-        string fullName = User.FindFirstValue("name") ?? string.Empty;
-        string[] nameParts = fullName.Split(' ', FULL_NAME_PARTS_LIMIT, StringSplitOptions.RemoveEmptyEntries);
-        string firstName = nameParts.Length > 0 ? nameParts[0] : string.Empty;
-        string lastName = nameParts.Length > 1 ? nameParts[1] : string.Empty;
+        Auth.Infrastructure.Security.ApplicationUser? user = await userManager.Users
+            .FirstOrDefaultAsync(user => user.Id == userId, cancellationToken);
+        if (user is null)
+        {
+            return Error(SharedKernel.Error.Authentication("auth.user.notFound", "Current user was not found."));
+        }
 
-        return Ok(Envelope<UserResponse>.Ok(new UserResponse(userId, email, firstName, lastName)));
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        if (roles.Count == 0)
+        {
+            roles = [AuthRoleNames.USER];
+        }
+
+        return Ok(Envelope<UserResponse>.Ok(new UserResponse(
+            user.Id,
+            user.Email ?? string.Empty,
+            user.FirstName,
+            user.LastName,
+            roles.ToArray())));
+    }
+
+    [Authorize]
+    [HttpPut("me")]
+    public async Task<IActionResult> UpdateCurrentUser(
+        [FromBody] UpdateCurrentUserRequest request,
+        [FromServices] IOptions<IdentityOptions> identityOptions,
+        [FromServices] UserManager<Auth.Infrastructure.Security.ApplicationUser> userManager,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.FirstName) || string.IsNullOrWhiteSpace(request.LastName))
+        {
+            return Error(SharedKernel.Error.Validation("auth.profile.name.required", "First name and last name are required."));
+        }
+
+        IdentityOptions options = identityOptions.Value;
+        string? userIdValue = User.FindFirstValue(options.ClaimsIdentity.UserIdClaimType);
+        if (!Guid.TryParse(userIdValue, out Guid userId))
+        {
+            return Error(SharedKernel.Error.Authentication("auth.token.invalid", "Access token is invalid."));
+        }
+
+        Auth.Infrastructure.Security.ApplicationUser? user = await userManager.Users
+            .FirstOrDefaultAsync(user => user.Id == userId, cancellationToken);
+        if (user is null)
+        {
+            return Error(SharedKernel.Error.Authentication("auth.user.notFound", "Current user was not found."));
+        }
+
+        user.FirstName = request.FirstName.Trim();
+        user.LastName = request.LastName.Trim();
+        user.UpdatedAt = DateTimeOffset.UtcNow;
+
+        IdentityResult updateResult = await userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            return Error(SharedKernel.Error.Validation(updateResult.Errors.Select(error =>
+                new ErrorMessage(error.Code, error.Description))));
+        }
+
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        return Ok(Envelope<UserResponse>.Ok(new UserResponse(
+            user.Id,
+            user.Email ?? string.Empty,
+            user.FirstName,
+            user.LastName,
+            roles.Count == 0 ? [AuthRoleNames.USER] : roles.ToArray())));
     }
 
     private IActionResult ToActionResult<TValue>(Result<TValue, Error> result) =>

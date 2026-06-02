@@ -43,6 +43,12 @@ namespace TournamentTeams.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(160)")
                         .HasColumnName("name");
 
+                    b.Property<string>("PaymentStatus")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("payment_status");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -63,6 +69,47 @@ namespace TournamentTeams.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("tournament_teams", "tournament_teams");
+                });
+
+            modelBuilder.Entity("TournamentTeams.Domain.TournamentTeamJoinRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TournamentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tournament_id");
+
+                    b.Property<Guid>("TournamentTeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tournament_team_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TournamentId", "PlayerId", "Status");
+
+                    b.HasIndex("TournamentTeamId", "PlayerId", "Status");
+
+                    b.ToTable("tournament_team_join_requests", "tournament_teams");
                 });
 
             modelBuilder.Entity("TournamentTeams.Domain.TournamentTeamPlayer", b =>

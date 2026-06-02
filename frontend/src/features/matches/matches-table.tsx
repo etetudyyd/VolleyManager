@@ -1,11 +1,13 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Save } from "lucide-react";
 
 import { CreateMatchPayload, matchesApi, matchesQueryOptions } from "@/entities/matches/api";
 import { Match } from "@/entities/matches/types";
+import { getCurrentUser } from "@/entities/auth/api";
+import { isAdmin } from "@/entities/auth/roles";
 import { Button } from "@/shared/components/ui/button";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { Input } from "@/shared/components/ui/input";
@@ -73,6 +75,8 @@ export function MatchesTable() {
       sortBy,
       sortDirection,
     });
+  const currentUserQuery = useQuery({ queryKey: ["auth", "me"], queryFn: getCurrentUser, retry: false });
+  const canManageMatches = isAdmin(currentUserQuery.data);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: [matchesQueryOptions.baseKey] });
 
@@ -151,10 +155,12 @@ export function MatchesTable() {
               <option value="desc">За спаданням</option>
             </select>
           </div>
-          <Button onClick={() => setIsCreateOpen(true)} type="button">
-            <Plus aria-hidden />
-            Новий матч
-          </Button>
+          {canManageMatches ? (
+            <Button onClick={() => setIsCreateOpen(true)} type="button">
+              <Plus aria-hidden />
+              Новий матч
+            </Button>
+          ) : null}
         </div>
         {message ? <p className="text-sm text-success">{message}</p> : null}
         {mutationError ? <p className="text-sm text-danger">{mutationError}</p> : null}
@@ -260,7 +266,9 @@ export function MatchesTable() {
                   <TableCell className="text-right font-semibold">{match.homeSetsWon}:{match.awaySetsWon}</TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">{match.winnerTournamentTeamId ? shortId(match.winnerTournamentTeamId) : "Ще немає"}</TableCell>
                   <TableCell className="text-right">
-                    <Button onClick={() => openScore(match)} size="sm" variant="outline">Рахунок</Button>
+                    {canManageMatches ? (
+                      <Button onClick={() => openScore(match)} size="sm" variant="outline">Рахунок</Button>
+                    ) : null}
                   </TableCell>
                 </TableRow>
               ))}

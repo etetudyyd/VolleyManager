@@ -9,6 +9,7 @@
     <ItemGroup>
       <ProjectReference Include="..\..\Shared\Core\Core.csproj" />
       <ProjectReference Include="..\..\Shared\SharedKernel\SharedKernel.csproj" />
+      <ProjectReference Include="..\Auth.Contracts\Auth.Contracts.csproj" />
       <ProjectReference Include="..\Tournaments.Application\Tournaments.Application.csproj" />
       <ProjectReference Include="..\Tournaments.Contracts\Tournaments.Contracts.csproj" />
       <ProjectReference Include="..\Tournaments.Infrastructure\Tournaments.Infrastructure.csproj" />

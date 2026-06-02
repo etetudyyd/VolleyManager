@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { LogOut, Mail, UserRound } from "lucide-react";
-import { getCurrentUser, logout } from "@/entities/auth/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { LogOut, Mail, Save, Shield, UserRound } from "lucide-react";
+import { getCurrentUser, logout, updateCurrentUser } from "@/entities/auth/api";
 import { AvatarUploader } from "@/features/media-files/avatar-uploader";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
+import { Input } from "@/shared/components/ui/input";
 
 export default function ProfilePage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const userQuery = useQuery({
     queryKey: ["auth", "me"],
     queryFn: getCurrentUser,
@@ -24,10 +28,31 @@ export default function ProfilePage() {
     }
   }, [router, userQuery.error]);
 
+  useEffect(() => {
+    if (!userQuery.data) {
+      return;
+    }
+
+    setFirstName(userQuery.data.firstName);
+    setLastName(userQuery.data.lastName);
+  }, [userQuery.data]);
+
+  const updateMutation = useMutation({
+    mutationFn: () => updateCurrentUser({ firstName: firstName.trim(), lastName: lastName.trim() }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
+    },
+  });
+
   async function handleLogout() {
     await logout();
     router.replace("/login");
     router.refresh();
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    updateMutation.mutate();
   }
 
   if (userQuery.isLoading) {
@@ -67,6 +92,26 @@ export default function ProfilePage() {
             <Mail aria-hidden className="text-muted-foreground" size={18} />
             <span>{userQuery.data.email}</span>
           </div>
+          <div className="flex items-center gap-3 rounded-md border border-border p-3">
+            <Shield aria-hidden className="text-muted-foreground" size={18} />
+            <span>{userQuery.data.roles.join(", ") || "User"}</span>
+          </div>
+          <form className="grid gap-3 pt-3" onSubmit={onSubmit}>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Input onChange={(event) => setFirstName(event.target.value)} placeholder="Ім'я" value={firstName} />
+              <Input onChange={(event) => setLastName(event.target.value)} placeholder="Прізвище" value={lastName} />
+            </div>
+            {updateMutation.error instanceof Error ? (
+              <p className="text-sm text-danger">{updateMutation.error.message}</p>
+            ) : null}
+            {updateMutation.isSuccess ? (
+              <p className="text-sm text-success">Профіль оновлено.</p>
+            ) : null}
+            <Button disabled={updateMutation.isPending || !firstName.trim() || !lastName.trim()} type="submit">
+              <Save aria-hidden />
+              Зберегти профіль
+            </Button>
+          </form>
         </CardContent>
       </Card>
     </div>

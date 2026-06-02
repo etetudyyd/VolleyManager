@@ -18,6 +18,8 @@ public sealed class MatchFeatureTests : VolleyManagerBaseTests
     [Fact]
     public async Task CreateMatch_WithValidRequest_CreatesMatch()
     {
+        await AuthenticateAsAdmin();
+
         (Guid tournamentId, Guid homeTeamId, Guid awayTeamId) = await CreateMatchTeams();
         CreateMatchRequest request = new(tournamentId, homeTeamId, awayTeamId, DateTimeOffset.UtcNow.AddDays(1), "Court 1");
 
@@ -34,6 +36,8 @@ public sealed class MatchFeatureTests : VolleyManagerBaseTests
     [Fact]
     public async Task GetMatches_WithTournamentFilter_ReturnsOnlyTournamentMatches()
     {
+        await AuthenticateAsAdmin();
+
         (Guid targetTournamentId, Guid homeTeamId, Guid awayTeamId) = await CreateMatchTeams();
         (Guid anotherTournamentId, Guid anotherHomeId, Guid anotherAwayId) =
             await CreateMatchTeams("Another Tournament", startsInDays: 14);
@@ -57,6 +61,8 @@ public sealed class MatchFeatureTests : VolleyManagerBaseTests
     [Fact]
     public async Task UpdateMatchScore_WithValidScore_CompletesMatch()
     {
+        await AuthenticateAsAdmin();
+
         (Guid tournamentId, Guid homeTeamId, Guid awayTeamId) = await CreateMatchTeams();
         HttpResponseMessage createResponse = await Client.PostAsJsonAsync(
             "/api/matches",
@@ -88,6 +94,8 @@ public sealed class MatchFeatureTests : VolleyManagerBaseTests
     [Fact]
     public async Task UpdateMatchScore_WithMissingMatch_ReturnsNotFound()
     {
+        await AuthenticateAsAdmin();
+
         UpdateMatchScoreRequest request = new([new MatchSetRequest(1, 25, 20)]);
 
         HttpResponseMessage response = await Client.PutAsJsonAsync($"/api/matches/{Guid.CreateVersion7()}/score", request);

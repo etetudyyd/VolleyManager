@@ -1,7 +1,14 @@
+using Auth.Contracts;
+using System.Security.Claims;
 using Core.Abstractions;
 using CSharpFunctionalExtensions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Players.Infrastructure.Persistence;
 using Players.Application.Features.Queries;
 using Players.Application.Features.UseCases;
 using Players.Contracts.Requests;
@@ -36,7 +43,38 @@ public sealed class PlayersController : ControllerBase
         return ToActionResult(result);
     }
 
+    [Authorize]
+    [HttpGet("me")]
+    public async Task<IActionResult> GetCurrentPlayer(
+        [FromServices] PlayersDbContext dbContext,
+        [FromServices] IOptions<IdentityOptions> identityOptions,
+        CancellationToken cancellationToken)
+    {
+        string? userIdValue = User.FindFirstValue(identityOptions.Value.ClaimsIdentity.UserIdClaimType);
+        if (!Guid.TryParse(userIdValue, out Guid userId))
+        {
+            return Error(SharedKernel.Error.Authentication("auth.user.invalid", "Current user is invalid."));
+        }
+
+        PlayerResponse? player = await dbContext.Players
+            .AsNoTracking()
+            .Where(player => player.UserId == userId)
+            .Select(player => new PlayerResponse(
+                player.Id,
+                player.UserId,
+                player.FirstName,
+                player.LastName,
+                player.BirthDate,
+                player.Position == null ? null : player.Position.ToString()))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return player is null
+            ? Error(Players.Domain.PlayerErrors.NotFound(userId))
+            : Ok(Envelope<PlayerResponse>.Ok(player));
+    }
+
     [HttpPost]
+    [Authorize(Roles = AuthRoleNames.ADMIN)]
     public async Task<IActionResult> Create(
         [FromBody] CreatePlayerRequest request,
         [FromServices] ICommandHandler<PlayerResponse, CreatePlayerCommand> handler,
@@ -47,6 +85,7 @@ public sealed class PlayersController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Roles = AuthRoleNames.ADMIN)]
     public async Task<IActionResult> Update(
         Guid id,
         [FromBody] UpdatePlayerRequest request,
@@ -58,6 +97,7 @@ public sealed class PlayersController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Roles = AuthRoleNames.ADMIN)]
     public async Task<IActionResult> Delete(
         Guid id,
         [FromServices] ICommandHandler<DeletePlayerCommand> handler,

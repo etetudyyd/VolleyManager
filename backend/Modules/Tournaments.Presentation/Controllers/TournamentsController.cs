@@ -1,5 +1,7 @@
 using Core.Abstractions;
 using CSharpFunctionalExtensions;
+using Auth.Contracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SharedKernel;
@@ -16,6 +18,7 @@ namespace Tournaments.Presentation.Controllers;
 public sealed class TournamentsController : ControllerBase
 {
     [HttpPost]
+    [Authorize(Roles = AuthRoleNames.ADMIN)]
     [ProducesResponseType(typeof(Envelope<CreateTournamentResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(Envelope), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(Envelope), StatusCodes.Status409Conflict)]
