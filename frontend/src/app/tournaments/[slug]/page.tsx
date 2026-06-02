@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ArrowLeft, CalendarClock, Clock3, MapPin, Swords } from "lucide-react";
 import { getMatches, getTournamentDetails, getTournamentTeams } from "@/shared/api/client";
 import type { Match, TournamentTeam } from "@/shared/api/types";
+import { AvatarUploader } from "@/features/media-files/avatar-uploader";
 import { formatDate, formatDateTime, formatMoney, shortId } from "@/shared/lib/format";
 import { Badge } from "@/shared/components/ui/badge";
 import { ButtonLink } from "@/shared/components/ui/button";
@@ -51,15 +52,27 @@ export default async function TournamentDetailsPage({
               До турнірів
             </ButtonLink>
             <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-              <div>
-                <h1 className="text-2xl font-semibold tracking-normal md:text-3xl">{tournament.title}</h1>
-                <p className="mt-1 font-mono text-sm text-muted-foreground">{tournament.slug}</p>
+              <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center">
+                <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-muted text-lg font-semibold text-muted-foreground">
+                  {getInitials(tournament.title)}
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-2xl font-semibold tracking-normal md:text-3xl">{tournament.title}</h1>
+                  <p className="mt-1 font-mono text-sm text-muted-foreground">{tournament.slug}</p>
+                </div>
               </div>
               <StatusBadge status={tournament.status} />
             </div>
             {tournament.description ? (
               <p className="mt-4 max-w-3xl text-sm leading-6 text-muted-foreground">{tournament.description}</p>
             ) : null}
+            <AvatarUploader
+              className="mt-4"
+              initials={getInitials(tournament.title)}
+              ownerId={tournament.id}
+              ownerType="tournament"
+              title="Аватар турніру"
+            />
           </div>
           <dl className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-3">
             <Info label="Початок" value={formatDate(tournament.startsAt)} />
@@ -199,6 +212,15 @@ function PlannedMatchCard({ match, teams }: { match: Match; teams: ReadonlyMap<s
 
 function getTeamName(teams: ReadonlyMap<string, TournamentTeam["name"]>, teamId: string) {
   return teams.get(teamId) ?? `Команда ${shortId(teamId)}`;
+}
+
+function getInitials(title: string) {
+  const words = title.split(/\s+/).filter(Boolean);
+  return words
+    .slice(0, 2)
+    .map((word) => word.at(0))
+    .join("")
+    .toUpperCase() || "VM";
 }
 
 function groupMatchesByDate(matches: Match[]) {

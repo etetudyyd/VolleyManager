@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Edit3, Plus, Save, Search, Trash2 } from "lucide-react";
+import { Edit3, Eye, Plus, Save, Search, Trash2 } from "lucide-react";
 
 import { PlayerPayload, playersApi, playersQueryOptions } from "@/entities/players/api";
 import { Player } from "@/entities/players/types";
+import { AvatarThumbnail } from "@/features/media-files/avatar-thumbnail";
 import { Button } from "@/shared/components/ui/button";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { Input } from "@/shared/components/ui/input";
@@ -213,12 +215,28 @@ export function PlayersTable() {
             <TableBody>
               {players.map((player) => (
                 <TableRow key={player.id}>
-                  <TableCell className="font-medium">{player.lastName} {player.firstName}</TableCell>
+                  <TableCell>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <AvatarThumbnail
+                        alt={`${player.lastName} ${player.firstName}`}
+                        fallback={getInitials(player.firstName, player.lastName)}
+                        ownerId={player.userId}
+                        ownerType="user"
+                      />
+                      <span className="min-w-0 font-medium">{player.lastName} {player.firstName}</span>
+                    </div>
+                  </TableCell>
                   <TableCell>{labelPosition(player.position)}</TableCell>
                   <TableCell className="text-muted-foreground">{formatDate(player.birthDate)}</TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">{player.userId ?? "Не прив'язано"}</TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-2">
+                      <Button asChild size="icon-sm" variant="outline">
+                        <Link href={`/players/${player.id}`} title="Переглянути профіль">
+                          <Eye aria-hidden />
+                          <span className="sr-only">Переглянути профіль</span>
+                        </Link>
+                      </Button>
                       <Button onClick={() => openEditForm(player)} size="icon-sm" variant="outline">
                         <Edit3 aria-hidden />
                         <span className="sr-only">Редагувати</span>
@@ -251,6 +269,10 @@ function normalizePayload(payload: PlayerPayload): PlayerPayload {
     birthDate: payload.birthDate || null,
     position: payload.position || null,
   };
+}
+
+function getInitials(firstName: string, lastName: string) {
+  return `${firstName.at(0) ?? ""}${lastName.at(0) ?? ""}`.toUpperCase() || "VM";
 }
 
 function labelPosition(position: string | null | undefined) {

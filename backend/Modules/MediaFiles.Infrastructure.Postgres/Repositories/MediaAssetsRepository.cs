@@ -1,5 +1,6 @@
 ﻿using System.Linq.Expressions;
 using MediaFiles.Domain.Assets;
+using MediaFiles.Domain.Types;
 using SharedKernel;
 
 namespace MediaFiles.Infrastructure.Postgres.Repositories;
@@ -38,6 +39,21 @@ public class MediaAssetsRepository : IMediaAssetsRepository
             return GeneralErrors.NotFound();
 
         return mediaAsset;
+    }
+
+    public async Task<IReadOnlyList<MediaAsset>> GetReadyAvatarsByOwnerAsync(
+        string ownerContext,
+        Guid ownerId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.MediaAssets
+            .Where(mediaAsset =>
+                mediaAsset.AssetType == AssetType.AVATAR
+                && mediaAsset.Status == MediaStatus.READY
+                && mediaAsset.Owner.Context == ownerContext
+                && mediaAsset.Owner.EntityId == ownerId)
+            .OrderByDescending(mediaAsset => mediaAsset.CreatedAt)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<UnitResult<Error>> RemoveAsync(MediaAsset mediaAsset, CancellationToken cancellationToken = default)

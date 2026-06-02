@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { LogOut, Mail, UserRound } from "lucide-react";
 import { getCurrentUser, logout } from "@/entities/auth/api";
+import { AvatarUploader } from "@/features/media-files/avatar-uploader";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 
@@ -39,6 +40,13 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 md:px-0">
+      <AvatarUploader
+        className="mb-5"
+        initials={getInitials(userQuery.data.firstName, userQuery.data.lastName)}
+        ownerId={userQuery.data.id}
+        ownerType="user"
+        title="Аватар профілю"
+      />
       <Card>
         <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -63,4 +71,8 @@ export default function ProfilePage() {
       </Card>
     </div>
   );
+}
+
+function getInitials(firstName: string, lastName: string) {
+  return `${firstName.at(0) ?? ""}${lastName.at(0) ?? ""}`.toUpperCase() || "VM";
 }

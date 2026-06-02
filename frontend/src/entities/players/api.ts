@@ -31,6 +31,11 @@ export const playersApi = {
     return unwrapEnvelope(response.data);
   },
 
+  getPlayer: async (id: string) => {
+    const response = await apiClient.get<Envelope<Player>>(`${routes.players}/${id}`);
+    return unwrapEnvelope(response.data);
+  },
+
   createPlayer: async (request: PlayerPayload) => {
     const response = await apiClient.post<Envelope<Player>>(routes.players, request);
     return unwrapEnvelope(response.data);

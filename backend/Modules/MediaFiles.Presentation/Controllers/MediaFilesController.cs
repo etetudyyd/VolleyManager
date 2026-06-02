@@ -2,12 +2,14 @@ using MediaFiles.Application.Features.Commands.AbortMultipartUpload;
 using MediaFiles.Application.Features.Commands.CancelMultipartUpload;
 using MediaFiles.Application.Features.Commands.CompleteMultipartUpload;
 using MediaFiles.Application.Features.Commands.Delete;
+using MediaFiles.Application.Features.Commands.DeleteAvatar;
 using MediaFiles.Application.Features.Commands.GenerateUploadUrl;
 using MediaFiles.Application.Features.Commands.GetChunkUploadUrl;
 using MediaFiles.Application.Features.Commands.StartMultipartUpload;
 using MediaFiles.Application.Features.Commands.Upload;
 using MediaFiles.Application.Features.Commands.UploadAvatar;
 using MediaFiles.Application.Features.Queries.Download;
+using MediaFiles.Application.Features.Queries.GetCurrentAvatar;
 using MediaFiles.Application.Features.Queries.GetDownloadUrl;
 using MediaFiles.Application.Features.Queries.GetDownloadUrls;
 using MediaFiles.Application.Features.Queries.GetMediaAssetInfo;
@@ -19,6 +21,21 @@ namespace MediaFiles.Presentation.Controllers;
 [Route("api/files")]
 public sealed class MediaFilesController : ControllerBase
 {
+    [HttpGet("avatars/users/{userId:guid}")]
+    [ProducesResponseType(typeof(Envelope<MediaAssetInfoDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Envelope), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetUserAvatar(
+        Guid userId,
+        [FromServices] GetCurrentAvatarHandler handler,
+        CancellationToken cancellationToken)
+    {
+        Result<MediaAssetInfoDto?, Error> result = await handler.Handle(
+            new GetCurrentAvatarQuery("user", userId),
+            cancellationToken);
+
+        return ToActionResult(result);
+    }
+
     [HttpPost("avatars/users/{userId:guid}")]
     [ProducesResponseType(typeof(Envelope<Guid>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(Envelope), StatusCodes.Status400BadRequest)]
@@ -35,6 +52,36 @@ public sealed class MediaFilesController : ControllerBase
         return ToActionResult(result);
     }
 
+    [HttpDelete("avatars/users/{userId:guid}")]
+    [ProducesResponseType(typeof(Envelope), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Envelope), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteUserAvatar(
+        Guid userId,
+        [FromServices] DeleteAvatarHandler handler,
+        CancellationToken cancellationToken)
+    {
+        UnitResult<Error> result = await handler.Handle(
+            new DeleteAvatarCommand("user", userId),
+            cancellationToken);
+
+        return ToActionResult(result);
+    }
+
+    [HttpGet("avatars/tournaments/{tournamentId:guid}")]
+    [ProducesResponseType(typeof(Envelope<MediaAssetInfoDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Envelope), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetTournamentAvatar(
+        Guid tournamentId,
+        [FromServices] GetCurrentAvatarHandler handler,
+        CancellationToken cancellationToken)
+    {
+        Result<MediaAssetInfoDto?, Error> result = await handler.Handle(
+            new GetCurrentAvatarQuery("tournament", tournamentId),
+            cancellationToken);
+
+        return ToActionResult(result);
+    }
+
     [HttpPost("avatars/tournaments/{tournamentId:guid}")]
     [ProducesResponseType(typeof(Envelope<Guid>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(Envelope), StatusCodes.Status400BadRequest)]
@@ -46,6 +93,21 @@ public sealed class MediaFilesController : ControllerBase
     {
         Result<Guid, Error> result = await handler.Handle(
             new UploadTournamentAvatarCommand(tournamentId, request.FormFile),
+            cancellationToken);
+
+        return ToActionResult(result);
+    }
+
+    [HttpDelete("avatars/tournaments/{tournamentId:guid}")]
+    [ProducesResponseType(typeof(Envelope), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Envelope), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteTournamentAvatar(
+        Guid tournamentId,
+        [FromServices] DeleteAvatarHandler handler,
+        CancellationToken cancellationToken)
+    {
+        UnitResult<Error> result = await handler.Handle(
+            new DeleteAvatarCommand("tournament", tournamentId),
             cancellationToken);
 
         return ToActionResult(result);
