@@ -158,6 +158,80 @@ public sealed class Tournament
 
         return UnitResult.Success<Error>();
     }
+
+    public UnitResult<Error> UpdateDetails(
+        string title,
+        string? description,
+        DateTimeOffset startsAt,
+        DateTimeOffset endsAt,
+        DateTimeOffset registrationDeadline,
+        int maxTeams,
+        int maxPlayersPerTeam,
+        int maxGroupsPerTeam,
+        string tournamentType,
+        decimal registrationFee,
+        TimeProvider timeProvider)
+    {
+        Result<TournamentTitle, Error> titleResult = TournamentTitle.Create(title);
+        if (titleResult.IsFailure)
+        {
+            return titleResult.Error;
+        }
+
+        if (startsAt >= endsAt)
+        {
+            return TournamentErrors.DatesAreInvalid;
+        }
+
+        if (registrationDeadline >= startsAt)
+        {
+            return TournamentErrors.RegistrationDeadlineIsInvalid;
+        }
+
+        Result<TournamentTeamLimit, Error> maxTeamsResult = TournamentTeamLimit.Create(maxTeams);
+        if (maxTeamsResult.IsFailure)
+        {
+            return maxTeamsResult.Error;
+        }
+
+        Result<TournamentRosterLimit, Error> maxPlayersPerTeamResult = TournamentRosterLimit.Create(maxPlayersPerTeam);
+        if (maxPlayersPerTeamResult.IsFailure)
+        {
+            return maxPlayersPerTeamResult.Error;
+        }
+
+        Result<TournamentGroupsLimit, Error> maxGroupsPerTeamResult = TournamentGroupsLimit.Create(maxGroupsPerTeam);
+        if (maxGroupsPerTeamResult.IsFailure)
+        {
+            return maxGroupsPerTeamResult.Error;
+        }
+
+        Result<TournamentType, Error> tournamentTypeResult = TournamentType.Create(tournamentType);
+        if (tournamentTypeResult.IsFailure)
+        {
+            return tournamentTypeResult.Error;
+        }
+
+        Result<RegistrationFee, Error> registrationFeeResult = RegistrationFee.Create(registrationFee);
+        if (registrationFeeResult.IsFailure)
+        {
+            return registrationFeeResult.Error;
+        }
+
+        Title = titleResult.Value;
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        StartsAt = startsAt.ToUniversalTime();
+        EndsAt = endsAt.ToUniversalTime();
+        RegistrationDeadline = registrationDeadline.ToUniversalTime();
+        AmountOfTeamsValid = maxTeamsResult.Value;
+        PlayersPerTeamValid = maxPlayersPerTeamResult.Value;
+        GroupsPerTeamValid = maxGroupsPerTeamResult.Value;
+        TournamentType = tournamentTypeResult.Value;
+        RegistrationFee = registrationFeeResult.Value;
+        UpdatedAt = timeProvider.GetUtcNow();
+
+        return UnitResult.Success<Error>();
+    }
 }
 
 public enum TournamentStatus

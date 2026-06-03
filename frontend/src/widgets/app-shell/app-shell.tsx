@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Menu, UserRound } from "lucide-react";
+import { TeamNotificationsMenu } from "@/features/tournament-teams/team-notifications-menu";
 import { AppSidebar } from "@/shared/components/sidebar/app-sidebar";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -28,9 +29,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 Панель турнірів
               </span>
             </Link>
-            <Button asChild className="ml-auto hidden sm:inline-flex" size="sm" variant="outline">
-              <Link href="/profile"><UserRound /></Link>
-            </Button>
+            <div className="ml-auto flex items-center gap-2">
+              <TeamNotificationsMenu />
+              <Button asChild className="hidden sm:inline-flex" size="sm" variant="outline">
+                <Link href="/profile"><UserRound /></Link>
+              </Button>
+            </div>
           </div>
         </header>
         <main className="mx-auto w-full max-w-7xl px-0 py-4 md:px-4 md:py-6">

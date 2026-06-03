@@ -17,6 +17,7 @@ public sealed class TournamentTeamPlayerConfiguration : IEntityTypeConfiguration
         builder.Property(player => player.TournamentTeamId).HasColumnName("tournament_team_id").IsRequired();
         builder.Property(player => player.PlayerId).HasColumnName("player_id").IsRequired();
         builder.Property(player => player.IsCaptain).HasColumnName("is_captain").IsRequired();
+        builder.Property(player => player.TournamentPosition).HasColumnName("tournament_position").HasMaxLength(64);
         builder.Property(player => player.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.HasIndex(player => new { player.TournamentTeamId, player.PlayerId }).IsUnique();
         builder.HasIndex(player => new { player.TournamentId, player.PlayerId }).IsUnique();

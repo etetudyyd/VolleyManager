@@ -115,15 +115,10 @@ public sealed class AuthController : ControllerBase
             return Error(SharedKernel.Error.Authentication("auth.user.notFound", "Current user was not found."));
         }
 
-        user.FirstName = request.FirstName.Trim();
-        user.LastName = request.LastName.Trim();
-        user.UpdatedAt = DateTimeOffset.UtcNow;
-
-        IdentityResult updateResult = await userManager.UpdateAsync(user);
-        if (!updateResult.Succeeded)
+        if (!string.Equals(request.FirstName.Trim(), user.FirstName, StringComparison.Ordinal)
+            || !string.Equals(request.LastName.Trim(), user.LastName, StringComparison.Ordinal))
         {
-            return Error(SharedKernel.Error.Validation(updateResult.Errors.Select(error =>
-                new ErrorMessage(error.Code, error.Description))));
+            return Error(SharedKernel.Error.Validation("auth.profile.name.immutable", "First name and last name cannot be changed after registration."));
         }
 
         IList<string> roles = await userManager.GetRolesAsync(user);

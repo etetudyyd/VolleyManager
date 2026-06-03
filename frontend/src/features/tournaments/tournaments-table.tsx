@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircleIcon, ArrowUpRight, Plus, Search, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { AlertCircleIcon, ArrowUpRight, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { z } from "zod";
 
-import { CreateTournamentRequest } from "@/entities/tournaments/types";
-import { tournamentsApi, tournamentsQueryOptions } from "@/entities/tournaments/api";
+import { CreateTournamentRequest, TournamentListItem } from "@/entities/tournaments/types";
+import { tournamentsApi } from "@/entities/tournaments/api";
 import { getCurrentUser } from "@/entities/auth/api";
 import { isAdmin } from "@/entities/auth/roles";
 import { AvatarThumbnail } from "@/features/media-files/avatar-thumbnail";
@@ -15,6 +15,7 @@ import { Badge } from "@/shared/components/ui/badge";
 import { Button } from "@/shared/components/ui/button";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { Input } from "@/shared/components/ui/input";
+import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import {
   Sheet,
   SheetContent,
@@ -34,6 +35,9 @@ import {
   useGetTournamentsFilter,
 } from "./model/tournaments-filter-store";
 import { useTournamentsList } from "./model/use-tournaments-table";
+import { useCreateTournament } from "./model/use-create-tournament";
+import { useUpdateTournament } from "./model/use-update-tournament";
+import { useDeleteTournament } from "./model/use-delete-tournament";
 
 type TournamentFieldName = "title" | "description" | "startsAt" | "endsAt" | "registrationDeadline" | "maxTeams" | "maxPlayersPerTeam" | "maxGroupsPerTeam" | "tournamentType" | "registrationFee";
 type TournamentFieldErrors = Partial<Record<TournamentFieldName, string>>;
@@ -123,39 +127,33 @@ function FieldError({ message }: { message?: string }) {
 
 export function TournamentsTable() {
   const filters = useGetTournamentsFilter();
-  const queryClient = useQueryClient();
   const [form, setForm] = useState<CreateTournamentRequest>(EMPTY_FORM);
   const [message, setMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<TournamentFieldErrors>({});
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editingTournamentId, setEditingTournamentId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TournamentListItem | null>(null);
 
   const { tournaments, totalItems, isPending, error, isError, cursorRef, isFetchingNextPage } =
     useTournamentsList(filters);
   const currentUserQuery = useQuery({ queryKey: ["auth", "me"], queryFn: getCurrentUser, retry: false });
   const canCreateTournament = isAdmin(currentUserQuery.data);
 
-  const createMutation = useMutation({
-    mutationFn: (payload: CreateTournamentRequest) =>
-      tournamentsApi.createTournament({
-        ...payload,
-        title: payload.title.trim(),
-        description: payload.description?.trim() || null,
-        startsAt: new Date(payload.startsAt).toISOString(),
-        endsAt: new Date(payload.endsAt).toISOString(),
-        registrationDeadline: new Date(payload.registrationDeadline).toISOString(),
-      }),
-    onSuccess: async (created) => {
-      setForm(EMPTY_FORM);
-      setFieldErrors({});
-      setIsCreateOpen(false);
-      setMessage(`Турнір створено: ${created.slug}`);
-      await queryClient.invalidateQueries({ queryKey: [tournamentsQueryOptions.baseKey] });
-    },
-  });
+  const createMutation = useCreateTournament();
+  const updateMutation = useUpdateTournament();
+  const deleteMutation = useDeleteTournament();
 
   const hasActiveFilters = Boolean(filters.search || filters.status);
-  const mutationError = createMutation.error instanceof Error ? createMutation.error.message : null;
+  const mutationError =
+    createMutation.error instanceof Error
+      ? createMutation.error.message
+      : updateMutation.error instanceof Error
+        ? updateMutation.error.message
+        : deleteMutation.error instanceof Error
+          ? deleteMutation.error.message
+          : null;
   const isCreateFormIncomplete = !form.title.trim() || !form.startsAt || !form.endsAt || !form.registrationDeadline || !form.tournamentType || form.maxTeams <= 0 || form.maxPlayersPerTeam <= 0 || form.maxGroupsPerTeam <= 0 || form.registrationFee < 0;
+  const isEditing = Boolean(editingTournamentId);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -169,7 +167,61 @@ export function TournamentsTable() {
       return;
     }
 
-    createMutation.mutate(parsed.data);
+    const payload = toApiPayload(parsed.data);
+
+    if (editingTournamentId) {
+      updateMutation.updateTournament(
+        { id: editingTournamentId, payload },
+        {
+          onSuccess: (updated) => {
+            closeForm();
+            setMessage(`Турнір оновлено: ${updated.slug}`);
+          },
+        },
+      );
+      return;
+    }
+
+    createMutation.createTournament(payload, {
+      onSuccess: (created) => {
+        closeForm();
+        setMessage(`Турнір створено: ${created.slug}`);
+      },
+    });
+  }
+
+  function openCreateForm() {
+    setForm(EMPTY_FORM);
+    setFieldErrors({});
+    setEditingTournamentId(null);
+    setIsCreateOpen(true);
+  }
+
+  async function openEditForm(tournament: TournamentListItem) {
+    setMessage(null);
+    setFieldErrors({});
+    const details = await tournamentsApi.getTournamentDetails(tournament.slug);
+    setEditingTournamentId(details.id);
+    setForm({
+      title: details.title,
+      description: details.description ?? "",
+      startsAt: toDateTimeLocal(details.startsAt),
+      endsAt: toDateTimeLocal(details.endsAt),
+      registrationDeadline: toDateTimeLocal(details.registrationDeadline),
+      maxTeams: details.maxTeams,
+      maxPlayersPerTeam: details.maxPlayersPerTeam,
+      maxGroupsPerTeam: details.maxGroupsPerTeam,
+      tournamentType: details.tournamentType,
+      registrationFee: details.registrationFee,
+    });
+    setIsCreateOpen(true);
+  }
+
+  function closeForm() {
+    setForm(EMPTY_FORM);
+    setFieldErrors({});
+    setEditingTournamentId(null);
+    setIsCreateOpen(false);
   }
 
   return (
@@ -194,7 +246,7 @@ export function TournamentsTable() {
             </select>
           </div>
           {canCreateTournament ? (
-            <Button onClick={() => setIsCreateOpen(true)} type="button">
+            <Button onClick={openCreateForm} type="button">
               <Plus aria-hidden />
               Новий турнір
             </Button>
@@ -227,10 +279,10 @@ export function TournamentsTable() {
         {mutationError ? <p className="text-sm text-danger">{mutationError}</p> : null}
       </div>
 
-      <Sheet open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+      <Sheet open={isCreateOpen} onOpenChange={(open) => (open ? setIsCreateOpen(true) : closeForm())}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
           <SheetHeader>
-            <SheetTitle>Новий турнір</SheetTitle>
+            <SheetTitle>{isEditing ? "Редагувати турнір" : "Новий турнір"}</SheetTitle>
             <SheetDescription>Заповніть параметри турніру.</SheetDescription>
           </SheetHeader>
           
@@ -260,13 +312,37 @@ export function TournamentsTable() {
               </select>
               <FieldError message={fieldErrors.tournamentType} />
             </label>
-            <Button disabled={createMutation.isPending || isCreateFormIncomplete} type="submit">
-              <Plus aria-hidden />
-              Створити турнір
+            <Button disabled={createMutation.isPending || updateMutation.isPending || isCreateFormIncomplete} type="submit">
+              {isEditing ? <Pencil aria-hidden /> : <Plus aria-hidden />}
+              {isEditing ? "Зберегти турнір" : "Створити турнір"}
             </Button>
           </form>
         </SheetContent>
       </Sheet>
+
+      <ConfirmDialog
+        description={deleteTarget ? `Турнір "${deleteTarget.title}" буде видалено. Цю дію не можна скасувати.` : ""}
+        isPending={deleteMutation.isPending}
+        onConfirm={() => {
+          if (!deleteTarget) {
+            return;
+          }
+
+          deleteMutation.deleteTournament(deleteTarget.id, {
+            onSuccess: () => {
+              setMessage("Турнір видалено.");
+              setDeleteTarget(null);
+            },
+          });
+        }}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null);
+          }
+        }}
+        open={Boolean(deleteTarget)}
+        title="Видалити турнір?"
+      />
 
       {isError ? (
         <div className="border-b border-border px-4 py-4 md:px-5">
@@ -297,7 +373,7 @@ export function TournamentsTable() {
                 <TableHead>Статус</TableHead>
                 <TableHead>Дати</TableHead>
                 <TableHead className="text-right">Команд</TableHead>
-                <TableHead className="w-14" />
+                <TableHead className="w-36 text-right">Дії</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -319,12 +395,26 @@ export function TournamentsTable() {
                   <TableCell className="text-muted-foreground">{formatDate(tournament.startsAt)} - {formatDate(tournament.endsAt)}</TableCell>
                   <TableCell className="text-right">{tournament.maxTeams}</TableCell>
                   <TableCell className="text-right">
-                    <Button asChild size="icon-sm" variant="outline">
-                      <Link href={`/tournaments/${tournament.slug}`} title="Відкрити турнір">
-                        <ArrowUpRight aria-hidden />
-                        <span className="sr-only">Відкрити турнір</span>
-                      </Link>
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      <Button asChild size="icon-sm" variant="outline">
+                        <Link href={`/tournaments/${tournament.slug}`} title="Відкрити турнір">
+                          <ArrowUpRight aria-hidden />
+                          <span className="sr-only">Відкрити турнір</span>
+                        </Link>
+                      </Button>
+                      {canCreateTournament ? (
+                        <>
+                          <Button onClick={() => openEditForm(tournament)} size="icon-sm" type="button" variant="outline">
+                            <Pencil aria-hidden />
+                            <span className="sr-only">Редагувати</span>
+                          </Button>
+                          <Button onClick={() => setDeleteTarget(tournament)} size="icon-sm" type="button" variant="destructive">
+                            <Trash2 aria-hidden />
+                            <span className="sr-only">Видалити</span>
+                          </Button>
+                        </>
+                      ) : null}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -347,4 +437,25 @@ function getInitials(title: string) {
     .map((word) => word.at(0))
     .join("")
     .toUpperCase() || "VM";
+}
+
+function toApiPayload(payload: CreateTournamentRequest): CreateTournamentRequest {
+  return {
+    ...payload,
+    title: payload.title.trim(),
+    description: payload.description?.trim() || null,
+    startsAt: new Date(payload.startsAt).toISOString(),
+    endsAt: new Date(payload.endsAt).toISOString(),
+    registrationDeadline: new Date(payload.registrationDeadline).toISOString(),
+  };
+}
+
+function toDateTimeLocal(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  const offsetMs = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
 }

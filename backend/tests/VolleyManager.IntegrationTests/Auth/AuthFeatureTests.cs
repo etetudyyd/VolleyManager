@@ -148,6 +148,30 @@ public sealed class AuthFeatureTests : VolleyManagerBaseTests
     }
 
     [Fact]
+    public async Task UpdateCurrentUser_WithChangedName_ReturnsBadRequest()
+    {
+        RegisterUserRequest registerRequest = new(
+            "name.immutable@example.com",
+            "SecurePass123",
+            "Andriy",
+            "Melnyk");
+
+        HttpResponseMessage registerResponse = await Client.PostAsJsonAsync("/api/auth/register", registerRequest);
+        Assert.Equal(HttpStatusCode.OK, registerResponse.StatusCode);
+
+        HttpResponseMessage loginResponse = await Client.PostAsJsonAsync(
+            "/api/auth/login",
+            new LoginRequest(registerRequest.Email, registerRequest.Password));
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        HttpResponseMessage response = await Client.PutAsJsonAsync(
+            "/api/auth/me",
+            new UpdateCurrentUserRequest("Ivan", registerRequest.LastName));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Logout_WithAuthCookie_ClearsSession()
     {
         RegisterUserRequest registerRequest = new(

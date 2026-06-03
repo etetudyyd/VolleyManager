@@ -2,6 +2,7 @@ import { apiClient, unwrapEnvelope } from "@/shared/api/axios-instance";
 import {
   CreateTournamentRequest,
   CreateTournamentResponse,
+  TournamentDetails,
   TournamentListItem,
 } from "./types";
 import { DictionaryItemResponse, PAGE_SIZE, PaginationResponse } from "@/shared/api/types";
@@ -28,7 +29,7 @@ export type GetTournamentsDictionaryRequest = {
 
 
 export const tournamentsApi = {
-getTournaments: async (request: GetTournamentsRequest) => {
+  getTournaments: async (request: GetTournamentsRequest) => {
     const response = await apiClient.get<
       Envelope<PaginationResponse<TournamentListItem>>
     >(`${routes.tournaments}`, { params: request });
@@ -43,6 +44,27 @@ getTournaments: async (request: GetTournamentsRequest) => {
     );
 
     return unwrapEnvelope(response.data);
+  },
+
+  getTournamentDetails: async (slug: string) => {
+    const response = await apiClient.get<Envelope<TournamentDetails>>(
+      `${routes.tournaments}/${slug}`,
+    );
+
+    return unwrapEnvelope(response.data);
+  },
+
+  updateTournament: async (id: string, request: CreateTournamentRequest) => {
+    const response = await apiClient.put<Envelope<TournamentDetails>>(
+      `${routes.tournaments}/${id}`,
+      request,
+    );
+
+    return unwrapEnvelope(response.data);
+  },
+
+  deleteTournament: async (id: string) => {
+    await apiClient.delete(`${routes.tournaments}/${id}`);
   },
 
   getTournamentsDictionary: async (request: GetTournamentsDictionaryRequest) => {

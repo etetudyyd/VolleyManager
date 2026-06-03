@@ -138,6 +138,11 @@ namespace TournamentTeams.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("tournament_team_id");
 
+                    b.Property<string>("TournamentPosition")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("tournament_position");
+
                     b.HasKey("Id");
 
                     b.HasIndex("TournamentId", "PlayerId")

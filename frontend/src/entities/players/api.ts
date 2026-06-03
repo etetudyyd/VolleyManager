@@ -19,6 +19,8 @@ export type PlayerPayload = {
   lastName: string;
   birthDate?: string | null;
   position?: string | null;
+  gender?: string | null;
+  heightCm?: number | null;
 };
 
 export const playersApi = {
@@ -48,6 +50,11 @@ export const playersApi = {
 
   updatePlayer: async (id: string, request: PlayerPayload) => {
     const response = await apiClient.put<Envelope<Player>>(`${routes.players}/${id}`, request);
+    return unwrapEnvelope(response.data);
+  },
+
+  updateCurrentPlayer: async (request: PlayerPayload) => {
+    const response = await apiClient.put<Envelope<Player>>(`${routes.players}/me`, request);
     return unwrapEnvelope(response.data);
   },
 

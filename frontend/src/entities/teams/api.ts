@@ -2,7 +2,7 @@ import { infiniteQueryOptions } from "@tanstack/react-query";
 import { apiClient, unwrapEnvelope } from "@/shared/api/axios-instance";
 import { Envelope } from "@/shared/api/envelope";
 import { PAGE_SIZE, PaginationResponse } from "@/shared/api/types";
-import { TournamentTeam, TournamentTeamJoinRequest, TournamentTeamPlayer, TournamentTeamRoster } from "./types";
+import { TeamNotification, TournamentTeam, TournamentTeamJoinRequest, TournamentTeamPlayer, TournamentTeamRoster } from "./types";
 
 const TEAMS_API_PATH = "/tournament-teams";
 
@@ -24,6 +24,10 @@ export type CreateTeamPayload = {
 export type AddTeamPlayerPayload = {
   playerId: string;
   isCaptain: boolean;
+};
+
+export type UpdateTeamPlayerPositionPayload = {
+  position: string | null;
 };
 
 export type UpdateTeamPayload = {
@@ -72,6 +76,18 @@ export const teamsApi = {
     await apiClient.delete(`${TEAMS_API_PATH}/${teamId}/players/${playerId}`);
   },
 
+  deleteTeam: async (teamId: string) => {
+    await apiClient.delete(`${TEAMS_API_PATH}/${teamId}`);
+  },
+
+  updatePlayerPosition: async (teamId: string, playerId: string, request: UpdateTeamPlayerPositionPayload) => {
+    const response = await apiClient.put<Envelope<TournamentTeamPlayer>>(
+      `${TEAMS_API_PATH}/${teamId}/players/${playerId}/position`,
+      request,
+    );
+    return unwrapEnvelope(response.data);
+  },
+
   getRosters: async (tournamentId: string) => {
     const response = await apiClient.get<Envelope<TournamentTeamRoster[]>>(
       `${TEAMS_API_PATH}/tournaments/${tournamentId}/rosters`,
@@ -104,6 +120,11 @@ export const teamsApi = {
     const response = await apiClient.post<Envelope<TournamentTeamJoinRequest>>(
       `${TEAMS_API_PATH}/join-requests/${requestId}/reject`,
     );
+    return unwrapEnvelope(response.data);
+  },
+
+  getNotifications: async () => {
+    const response = await apiClient.get<Envelope<TeamNotification[]>>(`${TEAMS_API_PATH}/notifications`);
     return unwrapEnvelope(response.data);
   },
 };

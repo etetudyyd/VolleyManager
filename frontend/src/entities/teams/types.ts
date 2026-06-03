@@ -15,6 +15,7 @@ export type TournamentTeamPlayer = {
   tournamentTeamId: string;
   playerId: string;
   isCaptain: boolean;
+  tournamentPosition: string | null;
 };
 
 export type TournamentTeamJoinRequest = {
@@ -33,6 +34,7 @@ export type TournamentTeamRoster = {
   captainPlayerId: string | null;
   status: string;
   paymentStatus: string;
+  missingFemalePlayer: boolean;
   players: TournamentTeamRosterPlayer[];
 };
 
@@ -41,4 +43,19 @@ export type TournamentTeamRosterPlayer = {
   firstName: string;
   lastName: string;
   isCaptain: boolean;
+  tournamentPosition: string | null;
+};
+
+export type TeamNotification = {
+  id: string;
+  type: "CaptainJoinRequest" | "PlayerJoinRequestResult";
+  tournamentId: string;
+  tournamentTeamId: string;
+  teamName: string;
+  playerId: string;
+  playerFirstName: string;
+  playerLastName: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
 };

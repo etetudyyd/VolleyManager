@@ -20,6 +20,11 @@ const POSITION_LABELS: Record<string, string> = {
   Universal: "Універсал",
 };
 
+const GENDER_LABELS: Record<string, string> = {
+  Male: "Чоловіча",
+  Female: "Жіноча",
+};
+
 export default function PlayerProfilePage() {
   const params = useParams<{ id: string }>();
   const playerId = params.id;
@@ -85,6 +90,7 @@ export default function PlayerProfilePage() {
             <Info icon={UserRound} label="Ім'я" value={player.firstName} />
             <Info icon={UserRound} label="Прізвище" value={player.lastName} />
             <Info icon={Shield} label="Позиція" value={labelPosition(player.position)} />
+            <Info icon={UserRound} label="Стать" value={labelGender(player.gender)} />
             <Info icon={CalendarDays} label="Дата народження" value={player.birthDate ? formatDate(player.birthDate) : "Не вказано"} />
           </CardContent>
         </Card>
@@ -128,6 +134,10 @@ function Info({
 
 function labelPosition(position: string | null | undefined) {
   return position ? POSITION_LABELS[position] ?? position : "Не вказано";
+}
+
+function labelGender(gender: string | null | undefined) {
+  return gender ? GENDER_LABELS[gender] ?? gender : "Не вказано";
 }
 
 function getInitials(firstName: string, lastName: string) {

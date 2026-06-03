@@ -1,13 +1,16 @@
 "use client";
 
 import { ChangeEvent, useId, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Camera, Trash2, Upload } from "lucide-react";
 
-import { deleteAvatar, getAvatar, uploadAvatar } from "@/entities/media-files/api";
+import { getAvatar } from "@/entities/media-files/api";
 import type { AvatarOwnerType } from "@/entities/media-files/types";
 import { Button } from "@/shared/components/ui/button";
+import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { cn } from "@/shared/lib/utils";
+import { useDeleteAvatar } from "./model/use-delete-avatar";
+import { useUploadAvatar } from "./model/use-upload-avatar";
 
 const MAX_AVATAR_SIZE = 5 * 1024 * 1024;
 const ACCEPTED_AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -18,6 +21,7 @@ type AvatarUploaderProps = {
   title: string;
   initials: string;
   className?: string;
+  readOnly?: boolean;
 };
 
 export function AvatarUploader({
@@ -26,44 +30,21 @@ export function AvatarUploader({
   title,
   initials,
   className,
+  readOnly = false,
 }: AvatarUploaderProps) {
   const inputId = useId();
-  const queryClient = useQueryClient();
   const queryKey = useMemo(() => ["media-files", "avatar", ownerType, ownerId], [ownerId, ownerType]);
   const [message, setMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   const avatarQuery = useQuery({
     queryKey,
     queryFn: () => getAvatar(ownerType, ownerId),
     retry: false,
   });
-
-  const uploadMutation = useMutation({
-    mutationFn: (file: File) => uploadAvatar(ownerType, ownerId, file),
-    onSuccess: async () => {
-      setMessage("Аватар оновлено.");
-      setErrorMessage(null);
-      await queryClient.invalidateQueries({ queryKey });
-    },
-    onError: (error) => {
-      setMessage(null);
-      setErrorMessage(error instanceof Error ? error.message : "Не вдалося завантажити аватар.");
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: () => deleteAvatar(ownerType, ownerId),
-    onSuccess: async () => {
-      setMessage("Аватар видалено.");
-      setErrorMessage(null);
-      await queryClient.invalidateQueries({ queryKey });
-    },
-    onError: (error) => {
-      setMessage(null);
-      setErrorMessage(error instanceof Error ? error.message : "Не вдалося видалити аватар.");
-    },
-  });
+  const uploadMutation = useUploadAvatar(ownerType, ownerId);
+  const deleteMutation = useDeleteAvatar(ownerType, ownerId);
 
   const avatarUrl = avatarQuery.data?.downloadUrl ?? null;
   const isBusy = uploadMutation.isPending || deleteMutation.isPending;
@@ -89,7 +70,16 @@ export function AvatarUploader({
       return;
     }
 
-    uploadMutation.mutate(file);
+    uploadMutation.uploadAvatar(file, {
+      onSuccess: () => {
+        setMessage("Аватар оновлено.");
+        setErrorMessage(null);
+      },
+      onError: (error) => {
+        setMessage(null);
+        setErrorMessage(error instanceof Error ? error.message : "Не вдалося завантажити аватар.");
+      },
+    });
   }
 
   return (
@@ -107,40 +97,62 @@ export function AvatarUploader({
             <Camera aria-hidden className="size-4 text-muted-foreground" />
             <h2 className="text-sm font-semibold">{title}</h2>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            JPG, PNG або WebP до 5 МБ.
-          </p>
+          {!readOnly ? (
+            <p className="mt-1 text-sm text-muted-foreground">JPG, PNG або WebP до 5 МБ.</p>
+          ) : null}
           {avatarQuery.isLoading ? (
             <p className="mt-2 text-sm text-muted-foreground">Завантаження аватара...</p>
           ) : null}
           {message ? <p className="mt-2 text-sm text-success">{message}</p> : null}
           {errorMessage ? <p className="mt-2 text-sm text-danger">{errorMessage}</p> : null}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <input
-            accept={ACCEPTED_AVATAR_TYPES.join(",")}
-            className="sr-only"
-            disabled={isBusy}
-            id={inputId}
-            onChange={onFileChange}
-            type="file"
-          />
-          <Button asChild aria-disabled={isBusy} variant="outline">
-            <label htmlFor={inputId}>
-              <Upload aria-hidden />
-              {avatarUrl ? "Замінити" : "Завантажити"}
-            </label>
-          </Button>
-          <Button
-            disabled={isBusy || !avatarUrl}
-            onClick={() => deleteMutation.mutate()}
-            type="button"
-            variant="destructive"
-          >
-            <Trash2 aria-hidden />
-            Видалити
-          </Button>
-        </div>
+        {!readOnly ? (
+          <div className="flex flex-wrap gap-2">
+            <input
+              accept={ACCEPTED_AVATAR_TYPES.join(",")}
+              className="sr-only"
+              disabled={isBusy}
+              id={inputId}
+              onChange={onFileChange}
+              type="file"
+            />
+            <Button asChild aria-disabled={isBusy} variant="outline">
+              <label htmlFor={inputId}>
+                <Upload aria-hidden />
+                {avatarUrl ? "Замінити" : "Завантажити"}
+              </label>
+            </Button>
+            <Button
+              disabled={isBusy || !avatarUrl}
+              onClick={() => setDeleteDialogOpen(true)}
+              type="button"
+              variant="destructive"
+            >
+              <Trash2 aria-hidden />
+              Видалити
+            </Button>
+            <ConfirmDialog
+              description="Аватар буде видалено. Цю дію не можна скасувати."
+              isPending={deleteMutation.isPending}
+              onConfirm={() =>
+                deleteMutation.deleteAvatar(undefined, {
+                  onSuccess: () => {
+                    setMessage("Аватар видалено.");
+                    setErrorMessage(null);
+                    setDeleteDialogOpen(false);
+                  },
+                  onError: (error) => {
+                    setMessage(null);
+                    setErrorMessage(error instanceof Error ? error.message : "Не вдалося видалити аватар.");
+                  },
+                })
+              }
+              onOpenChange={setDeleteDialogOpen}
+              open={deleteDialogOpen}
+              title="Видалити аватар?"
+            />
+          </div>
+        ) : null}
       </div>
     </section>
   );
