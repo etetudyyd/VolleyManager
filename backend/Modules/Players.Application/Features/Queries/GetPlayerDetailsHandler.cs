@@ -31,7 +31,9 @@ public sealed class GetPlayerDetailsHandler : IQueryHandlerWithResult<PlayerResp
                 player.FirstName,
                 player.LastName,
                 player.BirthDate,
-                player.Position == null ? null : player.Position.ToString()))
+                player.Position == null ? null : player.Position.ToString(),
+                player.Gender == null ? null : player.Gender.ToString(),
+                player.HeightCm))
             .FirstOrDefaultAsync(cancellationToken);
 
         return player is null ? PlayerErrors.NotFound(query.Id) : player;

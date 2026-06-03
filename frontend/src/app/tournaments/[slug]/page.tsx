@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { ArrowLeft, CalendarClock, Clock3, MapPin, Swords } from "lucide-react";
 import { getMatches, getTournamentDetails, getTournamentTeams } from "@/shared/api/client";
 import type { Match, TournamentTeam } from "@/shared/api/types";
-import { AvatarUploader } from "@/features/media-files/avatar-uploader";
+import { AvatarThumbnail } from "@/features/media-files/avatar-thumbnail";
+import { TournamentAvatarUploader } from "@/features/media-files/tournament-avatar-uploader";
 import { TournamentRegistrationPanel } from "@/features/tournament-teams/tournament-registration-panel";
 import { formatDate, formatDateTime, formatMoney, shortId } from "@/shared/lib/format";
 import { Badge } from "@/shared/components/ui/badge";
@@ -54,9 +55,13 @@ export default async function TournamentDetailsPage({
             </ButtonLink>
             <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
               <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center">
-                <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-muted text-lg font-semibold text-muted-foreground">
-                  {getInitials(tournament.title)}
-                </div>
+                <AvatarThumbnail
+                  alt={tournament.title}
+                  className="size-20 text-lg"
+                  fallback={getInitials(tournament.title)}
+                  ownerId={tournament.id}
+                  ownerType="tournament"
+                />
                 <div className="min-w-0">
                   <h1 className="text-2xl font-semibold tracking-normal md:text-3xl">{tournament.title}</h1>
                   <p className="mt-1 font-mono text-sm text-muted-foreground">{tournament.slug}</p>
@@ -67,11 +72,10 @@ export default async function TournamentDetailsPage({
             {tournament.description ? (
               <p className="mt-4 max-w-3xl text-sm leading-6 text-muted-foreground">{tournament.description}</p>
             ) : null}
-            <AvatarUploader
+            <TournamentAvatarUploader
               className="mt-4"
               initials={getInitials(tournament.title)}
               ownerId={tournament.id}
-              ownerType="tournament"
               title="Аватар турніру"
             />
           </div>

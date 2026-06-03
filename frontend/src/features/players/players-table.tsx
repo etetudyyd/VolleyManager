@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Edit3, Eye, Plus, Save, Search, Trash2 } from "lucide-react";
 
-import { PlayerPayload, playersApi, playersQueryOptions } from "@/entities/players/api";
+import { PlayerPayload, playersQueryOptions } from "@/entities/players/api";
 import { Player } from "@/entities/players/types";
 import { getCurrentUser } from "@/entities/auth/api";
 import { isAdmin } from "@/entities/auth/roles";
 import { AvatarThumbnail } from "@/features/media-files/avatar-thumbnail";
 import { Button } from "@/shared/components/ui/button";
+import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { Input } from "@/shared/components/ui/input";
 import {
@@ -31,6 +32,8 @@ import {
 import { TableShell } from "@/shared/components/ui/table-shell";
 import { formatDate } from "@/shared/lib/format";
 import { usePlayersTable } from "./model/use-players-table";
+import { useDeletePlayer } from "./model/use-delete-player";
+import { useSavePlayer } from "./model/use-save-player";
 
 const POSITION_OPTIONS = [
   { label: "Усі позиції", value: "" },
@@ -48,12 +51,20 @@ const SORT_OPTIONS = [
   { label: "Дата створення", value: "createdAt" },
 ];
 
+const GENDER_OPTIONS = [
+  { label: "Не вказано", value: "" },
+  { label: "Чоловіча", value: "Male" },
+  { label: "Жіноча", value: "Female" },
+];
+
 const EMPTY_FORM: PlayerPayload = {
   userId: null,
   firstName: "",
   lastName: "",
   birthDate: null,
   position: null,
+  gender: null,
+  heightCm: null,
 };
 
 export function PlayersTable() {
@@ -64,6 +75,7 @@ export function PlayersTable() {
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [form, setForm] = useState<PlayerPayload>(EMPTY_FORM);
   const [editing, setEditing] = useState<Player | null>(null);
+  const [playerToDelete, setPlayerToDelete] = useState<Player | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -80,25 +92,8 @@ export function PlayersTable() {
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: [playersQueryOptions.baseKey] });
 
-  const saveMutation = useMutation({
-    mutationFn: (payload: PlayerPayload) =>
-      editing
-        ? playersApi.updatePlayer(editing.id, normalizePayload(payload))
-        : playersApi.createPlayer(normalizePayload(payload)),
-    onSuccess: async () => {
-      setMessage(editing ? "Гравця оновлено." : "Гравця створено.");
-      closeForm();
-      await invalidate();
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: playersApi.deletePlayer,
-    onSuccess: async () => {
-      setMessage("Гравця видалено.");
-      await invalidate();
-    },
-  });
+  const saveMutation = useSavePlayer(editing?.id);
+  const deleteMutation = useDeletePlayer();
 
   const mutationError =
     saveMutation.error instanceof Error
@@ -123,6 +118,8 @@ export function PlayersTable() {
       lastName: player.lastName,
       birthDate: player.birthDate,
       position: player.position,
+      gender: player.gender,
+      heightCm: player.heightCm,
     });
     setMessage(null);
     setIsFormOpen(true);
@@ -137,7 +134,13 @@ export function PlayersTable() {
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage(null);
-    saveMutation.mutate(form);
+    saveMutation.savePlayer(normalizePayload(form), {
+      onSuccess: async () => {
+        setMessage(editing ? "Гравця оновлено." : "Гравця створено.");
+        closeForm();
+        await invalidate();
+      },
+    });
   }
 
   return (
@@ -182,6 +185,17 @@ export function PlayersTable() {
               <select className="focus-ring h-9 rounded-4xl border border-input bg-input/30 px-3 text-sm" onChange={(event) => setForm((value) => ({ ...value, position: event.target.value || null }))} value={form.position ?? ""}>
                 {POSITION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </select>
+              <select className="focus-ring h-9 rounded-4xl border border-input bg-input/30 px-3 text-sm" onChange={(event) => setForm((value) => ({ ...value, gender: event.target.value || null }))} value={form.gender ?? ""}>
+                {GENDER_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+              <Input
+                max={250}
+                min={100}
+                onChange={(event) => setForm((value) => ({ ...value, heightCm: event.target.value ? Number(event.target.value) : null }))}
+                placeholder="Зріст, см"
+                type="number"
+                value={form.heightCm ?? ""}
+              />
             </div>
             <Button disabled={saveMutation.isPending || isSaveFormIncomplete} type="submit">
               {editing ? <Save aria-hidden /> : <Plus aria-hidden />}
@@ -202,11 +216,12 @@ export function PlayersTable() {
           <div className="border-b border-border px-4 py-3 text-sm text-muted-foreground md:px-5">
             Показано <span className="font-semibold text-foreground">{players.length}</span> з {totalItems}
           </div>
-          <Table className="min-w-[760px]">
+          <Table className="min-w-[840px]">
             <TableHeader className="bg-muted/70">
               <TableRow>
                 <TableHead>Гравець</TableHead>
                 <TableHead>Позиція</TableHead>
+                <TableHead>Стать</TableHead>
                 <TableHead>Дата народження</TableHead>
                 <TableHead>User ID</TableHead>
                 <TableHead className="w-28 text-right">Дії</TableHead>
@@ -227,6 +242,7 @@ export function PlayersTable() {
                     </div>
                   </TableCell>
                   <TableCell>{labelPosition(player.position)}</TableCell>
+                  <TableCell>{labelGender(player.gender)}</TableCell>
                   <TableCell className="text-muted-foreground">{formatDate(player.birthDate)}</TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">{player.userId ?? "Не прив'язано"}</TableCell>
                   <TableCell>
@@ -243,7 +259,7 @@ export function PlayersTable() {
                             <Edit3 aria-hidden />
                             <span className="sr-only">Редагувати</span>
                           </Button>
-                          <Button disabled={deleteMutation.isPending} onClick={() => deleteMutation.mutate(player.id)} size="icon-sm" variant="destructive">
+                          <Button onClick={() => setPlayerToDelete(player)} size="icon-sm" variant="destructive">
                             <Trash2 aria-hidden />
                             <span className="sr-only">Видалити</span>
                           </Button>
@@ -261,6 +277,30 @@ export function PlayersTable() {
       <div ref={cursorRef} className="border-t border-border px-4 py-5 text-center text-sm text-muted-foreground">
         {isFetchingNextPage ? "Завантаження наступних гравців..." : " "}
       </div>
+      <ConfirmDialog
+        description={playerToDelete ? `Гравця "${playerToDelete.lastName} ${playerToDelete.firstName}" буде видалено.` : ""}
+        isPending={deleteMutation.isPending}
+        onConfirm={() => {
+          if (!playerToDelete) {
+            return;
+          }
+
+          deleteMutation.deletePlayer(playerToDelete.id, {
+            onSuccess: async () => {
+              setMessage("Гравця видалено.");
+              setPlayerToDelete(null);
+              await invalidate();
+            },
+          });
+        }}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPlayerToDelete(null);
+          }
+        }}
+        open={Boolean(playerToDelete)}
+        title="Видалити гравця?"
+      />
     </TableShell>
   );
 }
@@ -272,6 +312,8 @@ function normalizePayload(payload: PlayerPayload): PlayerPayload {
     lastName: payload.lastName.trim(),
     birthDate: payload.birthDate || null,
     position: payload.position || null,
+    gender: payload.gender || null,
+    heightCm: payload.heightCm ?? null,
   };
 }
 
@@ -281,4 +323,8 @@ function getInitials(firstName: string, lastName: string) {
 
 function labelPosition(position: string | null | undefined) {
   return POSITION_OPTIONS.find((option) => option.value === position)?.label ?? "Не вказано";
+}
+
+function labelGender(gender: string | null | undefined) {
+  return GENDER_OPTIONS.find((option) => option.value === gender)?.label ?? "Не вказано";
 }

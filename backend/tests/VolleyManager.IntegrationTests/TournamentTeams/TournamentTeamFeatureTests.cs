@@ -80,6 +80,58 @@ public sealed class TournamentTeamFeatureTests : VolleyManagerBaseTests
     }
 
     [Fact]
+    public async Task AddPlayer_ToWomenTournamentWithMalePlayer_ReturnsBadRequest()
+    {
+        await AuthenticateAsAdmin();
+
+        Guid tournamentId = await CreateTournamentValid(tournamentType: "WOMEN");
+        Guid playerId = await CreatePlayerValid(gender: "Male");
+        Guid teamId = await CreateTournamentTeamValid(tournamentId);
+        AddTournamentTeamPlayerRequest request = new(playerId, false);
+
+        HttpResponseMessage response = await Client.PostAsJsonAsync($"/api/tournament-teams/{teamId}/players", request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AddPlayer_ToMixedTournamentAllowsMalePlayerAndReturnsWarning()
+    {
+        await AuthenticateAsAdmin();
+
+        Guid tournamentId = await CreateTournamentValid(tournamentType: "MIX");
+        Guid malePlayerId = await CreatePlayerValid(gender: "Male");
+        Guid femalePlayerId = await CreatePlayerValid("Olena", "Shevchenko", "Female");
+        Guid teamId = await CreateTournamentTeamValid(tournamentId);
+
+        HttpResponseMessage maleFirstResponse = await Client.PostAsJsonAsync(
+            $"/api/tournament-teams/{teamId}/players",
+            new AddTournamentTeamPlayerRequest(malePlayerId, false));
+
+        Assert.Equal(HttpStatusCode.OK, maleFirstResponse.StatusCode);
+
+        HttpResponseMessage warningResponse = await Client.GetAsync($"/api/tournament-teams/tournaments/{tournamentId}/rosters");
+        Assert.Equal(HttpStatusCode.OK, warningResponse.StatusCode);
+        Envelope<IReadOnlyList<TournamentTeamRosterResponse>> warningEnvelope =
+            await ReadEnvelope<IReadOnlyList<TournamentTeamRosterResponse>>(warningResponse);
+        Assert.NotNull(warningEnvelope.Result);
+        Assert.True(warningEnvelope.Result.Single().MissingFemalePlayer);
+
+        HttpResponseMessage femaleResponse = await Client.PostAsJsonAsync(
+            $"/api/tournament-teams/{teamId}/players",
+            new AddTournamentTeamPlayerRequest(femalePlayerId, false));
+
+        Assert.Equal(HttpStatusCode.OK, femaleResponse.StatusCode);
+
+        HttpResponseMessage completeRosterResponse = await Client.GetAsync($"/api/tournament-teams/tournaments/{tournamentId}/rosters");
+        Assert.Equal(HttpStatusCode.OK, completeRosterResponse.StatusCode);
+        Envelope<IReadOnlyList<TournamentTeamRosterResponse>> completeRosterEnvelope =
+            await ReadEnvelope<IReadOnlyList<TournamentTeamRosterResponse>>(completeRosterResponse);
+        Assert.NotNull(completeRosterEnvelope.Result);
+        Assert.False(completeRosterEnvelope.Result.Single().MissingFemalePlayer);
+    }
+
+    [Fact]
     public async Task AddPlayer_WithMissingTeam_ReturnsNotFound()
     {
         await AuthenticateAsAdmin();

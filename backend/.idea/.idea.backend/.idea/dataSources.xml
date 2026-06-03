@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="DataSourceManagerImpl" format="xml" multifile-model="true">
-    <data-source source="LOCAL" name="volley_manager_dev@localhost" uuid="cd0c8817-3db7-4188-aea7-be171c76262f">
+    <data-source source="LOCAL" name="volley_manager_dev@localhost" uuid="27189b69-87de-46ef-8fc5-0e3268d7740f">
       <driver-ref>postgresql</driver-ref>
       <synchronize>true</synchronize>
       <jdbc-driver>org.postgresql.Driver</jdbc-driver>

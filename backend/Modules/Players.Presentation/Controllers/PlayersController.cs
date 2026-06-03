@@ -65,7 +65,9 @@ public sealed class PlayersController : ControllerBase
                 player.FirstName,
                 player.LastName,
                 player.BirthDate,
-                player.Position == null ? null : player.Position.ToString()))
+                player.Position == null ? null : player.Position.ToString(),
+                player.Gender == null ? null : player.Gender.ToString(),
+                player.HeightCm))
             .FirstOrDefaultAsync(cancellationToken);
 
         return player is null
@@ -94,6 +96,65 @@ public sealed class PlayersController : ControllerBase
     {
         Result<PlayerResponse, Error> result = await handler.Handle(UpdatePlayerCommandMapper.FromRequest(id, request), cancellationToken);
         return ToActionResult(result);
+    }
+
+    [Authorize]
+    [HttpPut("me")]
+    public async Task<IActionResult> UpdateCurrentPlayer(
+        [FromBody] UpdatePlayerRequest request,
+        [FromServices] PlayersDbContext dbContext,
+        [FromServices] IOptions<IdentityOptions> identityOptions,
+        [FromServices] TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        string? userIdValue = User.FindFirstValue(identityOptions.Value.ClaimsIdentity.UserIdClaimType);
+        if (!Guid.TryParse(userIdValue, out Guid userId))
+        {
+            return Error(SharedKernel.Error.Authentication("auth.user.invalid", "Current user is invalid."));
+        }
+
+        Players.Domain.Player? player = await dbContext.Players
+            .FirstOrDefaultAsync(player => player.UserId == userId, cancellationToken);
+        if (player is null)
+        {
+            return Error(Players.Domain.PlayerErrors.NotFound(userId));
+        }
+
+        if (request.BirthDate is null)
+        {
+            return Error(Players.Domain.PlayerErrors.BirthDateIsRequired);
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Gender))
+        {
+            return Error(Players.Domain.PlayerErrors.GenderIsRequired);
+        }
+
+        UnitResult<Error> updateResult = player.Update(
+            request.FirstName,
+            request.LastName,
+            request.BirthDate,
+            request.Position,
+            request.Gender,
+            request.HeightCm,
+            timeProvider,
+            allowIdentityFieldsChange: false);
+        if (updateResult.IsFailure)
+        {
+            return Error(updateResult.Error);
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return Ok(Envelope<PlayerResponse>.Ok(new PlayerResponse(
+            player.Id,
+            player.UserId,
+            player.FirstName,
+            player.LastName,
+            player.BirthDate,
+            player.Position?.ToString(),
+            player.Gender?.ToString(),
+            player.HeightCm)));
     }
 
     [HttpDelete("{id:guid}")]

@@ -43,6 +43,14 @@ public sealed class PlayerConfiguration : IEntityTypeConfiguration<Player>
             .HasConversion<string>()
             .HasMaxLength(64);
 
+        builder.Property(player => player.Gender)
+            .HasColumnName("gender")
+            .HasConversion<string>()
+            .HasMaxLength(32);
+
+        builder.Property(player => player.HeightCm)
+            .HasColumnName("height_cm");
+
         builder.Property(player => player.CreatedAt)
             .HasColumnName("created_at")
             .IsRequired();

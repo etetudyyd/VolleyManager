@@ -6,4 +6,6 @@ export type Player = {
   lastName: string;
   birthDate: string | null;
   position: string | null;
+  gender: string | null;
+  heightCm: number | null;
 };

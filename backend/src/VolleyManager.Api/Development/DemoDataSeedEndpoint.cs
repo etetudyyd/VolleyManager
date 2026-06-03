@@ -240,7 +240,7 @@ public static class DemoDataSeedEndpoint
         string? position,
         TimeProvider timeProvider)
     {
-        Result<Player, Error> result = Player.Create(null, firstName, lastName, birthDate, position, timeProvider);
+        Result<Player, Error> result = Player.Create(null, firstName, lastName, birthDate, position, gender: "Male", heightCm: null, timeProvider);
         return result.Value;
     }
 

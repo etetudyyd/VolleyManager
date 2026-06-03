@@ -42,6 +42,8 @@ public sealed class CreatePlayerForRegisteredUserHandler
             integrationEvent.LastName,
             birthDate: null,
             position: null,
+            gender: null,
+            heightCm: null,
             _timeProvider);
 
         if (playerResult.IsFailure)

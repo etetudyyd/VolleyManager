@@ -7,10 +7,12 @@ public sealed record TournamentTeamRosterResponse(
     Guid? CaptainPlayerId,
     string Status,
     string PaymentStatus,
+    bool MissingFemalePlayer,
     IReadOnlyList<TournamentTeamRosterPlayerResponse> Players);
 
 public sealed record TournamentTeamRosterPlayerResponse(
     Guid PlayerId,
     string FirstName,
     string LastName,
-    bool IsCaptain);
+    bool IsCaptain,
+    string? TournamentPosition);

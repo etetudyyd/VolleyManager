@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using MediaFiles.Application.Features.Commands.AbortMultipartUpload;
 using MediaFiles.Application.Features.Commands.CancelMultipartUpload;
 using MediaFiles.Application.Features.Commands.CompleteMultipartUpload;
@@ -83,6 +84,7 @@ public sealed class MediaFilesController : ControllerBase
     }
 
     [HttpPost("avatars/tournaments/{tournamentId:guid}")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(Envelope<Guid>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(Envelope), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UploadTournamentAvatar(
@@ -99,6 +101,7 @@ public sealed class MediaFilesController : ControllerBase
     }
 
     [HttpDelete("avatars/tournaments/{tournamentId:guid}")]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(Envelope), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(Envelope), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteTournamentAvatar(

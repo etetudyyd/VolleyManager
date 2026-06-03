@@ -123,7 +123,7 @@ public abstract class VolleyManagerBaseTests : IClassFixture<VolleyManagerTestWe
         return envelope;
     }
 
-    protected async Task<Guid> CreateTournamentValid(string title = "Kyiv Open", int startsInDays = 7)
+    protected async Task<Guid> CreateTournamentValid(string title = "Kyiv Open", int startsInDays = 7, string tournamentType = "MEN")
     {
         Result<Tournament, Error> result = Tournament.Create(
             title,
@@ -134,7 +134,7 @@ public abstract class VolleyManagerBaseTests : IClassFixture<VolleyManagerTestWe
             16,
             10,
             2,
-            "MIX",
+            tournamentType,
             100,
             TimeProvider.System);
 
@@ -148,9 +148,9 @@ public abstract class VolleyManagerBaseTests : IClassFixture<VolleyManagerTestWe
         });
     }
 
-    protected async Task<Guid> CreatePlayerValid(string firstName = "Ivan", string lastName = "Petrenko")
+    protected async Task<Guid> CreatePlayerValid(string firstName = "Ivan", string lastName = "Petrenko", string gender = "Male")
     {
-        Result<Player, Error> result = Player.Create(null, firstName, lastName, null, "Setter", TimeProvider.System);
+        Result<Player, Error> result = Player.Create(null, firstName, lastName, null, "Setter", gender, null, TimeProvider.System);
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.GetMessage() : string.Empty);
 
         return await ExecuteInPlayersDb(async dbContext =>

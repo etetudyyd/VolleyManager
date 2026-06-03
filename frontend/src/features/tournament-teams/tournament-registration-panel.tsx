@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CreditCard, Pencil, Plus, Send, Trash2, X } from "lucide-react";
 
 import { getCurrentUser } from "@/entities/auth/api";
@@ -12,15 +12,33 @@ import type { TournamentTeamJoinRequest, TournamentTeamRoster } from "@/entities
 import { Badge } from "@/shared/components/ui/badge";
 import { Button, ButtonLink } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
+import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { Input } from "@/shared/components/ui/input";
 import { StatusBadge } from "@/shared/components/ui/status-badge";
+import { useCreateTeam } from "./model/use-create-team";
+import { useDeleteTeam } from "./model/use-delete-team";
+import { useApproveJoinRequest, useRejectJoinRequest } from "./model/use-process-join-request";
+import { useRemoveTeamPlayer } from "./model/use-remove-team-player";
+import { useRequestToJoinTeam } from "./model/use-request-to-join-team";
+import { useUpdateTeam } from "./model/use-update-team";
+import { useUpdateTeamPaymentStatus } from "./model/use-update-team-payment-status";
+import { useUpdateTeamPlayerPosition } from "./model/use-update-team-player-position";
 
 type TournamentRegistrationPanelProps = {
   tournamentId: string;
   maxTeams: number;
   registrationDeadline: string;
 };
+
+const POSITION_OPTIONS = [
+  { label: "Пасуючий", value: "Setter" },
+  { label: "Догравальник", value: "OutsideHitter" },
+  { label: "Діагональний", value: "Opposite" },
+  { label: "Центральний", value: "MiddleBlocker" },
+  { label: "Ліберо", value: "Libero" },
+  { label: "Універсал", value: "Universal" },
+];
 
 export function TournamentRegistrationPanel({
   tournamentId,
@@ -32,6 +50,13 @@ export function TournamentRegistrationPanel({
   const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [teamToDelete, setTeamToDelete] = useState<TournamentTeamRoster | null>(null);
+  const [playerToRemove, setPlayerToRemove] = useState<{
+    firstName: string;
+    lastName: string;
+    playerId: string;
+    teamId: string;
+  } | null>(null);
 
   const currentUserQuery = useQuery({ queryKey: ["auth", "me"], queryFn: getCurrentUser, retry: false });
   const currentUser = currentUserQuery.data;
@@ -58,49 +83,12 @@ export function TournamentRegistrationPanel({
   );
   const canCreateTeam = authenticated && registrationOpen && (admin || (!currentPlayerTeam && currentPlayer?.id));
 
-  const createTeamMutation = useMutation({
-    mutationFn: () => teamsApi.createTeam({ tournamentId, name: teamName.trim(), captainPlayerId: null }),
-    onSuccess: async () => {
-      setTeamName("");
-      setMessage("Команду зареєстровано.");
-      await invalidateTeams();
-    },
-  });
-
-  const requestMutation = useMutation({
-    mutationFn: (teamId: string) => teamsApi.requestToJoin(teamId),
-    onSuccess: async () => {
-      setMessage("Запит на вступ відправлено капітану.");
-      await invalidateTeams();
-    },
-  });
-
-  const updateTeamMutation = useMutation({
-    mutationFn: () => {
-      if (!editingTeamId) {
-        throw new Error("Оберіть команду.");
-      }
-
-      return teamsApi.updateTeam(editingTeamId, { name: editingName.trim() });
-    },
-    onSuccess: async () => {
-      setEditingTeamId(null);
-      setEditingName("");
-      setMessage("Команду оновлено.");
-      await invalidateTeams();
-    },
-  });
-
-  const removePlayerMutation = useMutation({
-    mutationFn: ({ teamId, playerId }: { teamId: string; playerId: string }) => teamsApi.removePlayer(teamId, playerId),
-    onSuccess: invalidateTeams,
-  });
-
-  const paymentMutation = useMutation({
-    mutationFn: ({ teamId, paymentStatus }: { teamId: string; paymentStatus: string }) =>
-      teamsApi.updatePaymentStatus(teamId, { paymentStatus }),
-    onSuccess: invalidateTeams,
-  });
+  const createTeamMutation = useCreateTeam();
+  const requestMutation = useRequestToJoinTeam();
+  const updateTeamMutation = useUpdateTeam();
+  const removePlayerMutation = useRemoveTeamPlayer();
+  const paymentMutation = useUpdateTeamPaymentStatus();
+  const deleteTeamMutation = useDeleteTeam();
 
   async function invalidateTeams() {
     await Promise.all([
@@ -112,7 +100,34 @@ export function TournamentRegistrationPanel({
   function onRegisterTeam(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage(null);
-    createTeamMutation.mutate();
+    createTeamMutation.createTeam(
+      { tournamentId, name: teamName.trim(), captainPlayerId: null },
+      {
+        onSuccess: async () => {
+          setTeamName("");
+          setMessage("Команду зареєстровано.");
+          await invalidateTeams();
+        },
+      },
+    );
+  }
+
+  function onUpdateTeam() {
+    if (!editingTeamId) {
+      return;
+    }
+
+    updateTeamMutation.updateTeam(
+      { teamId: editingTeamId, payload: { name: editingName.trim() } },
+      {
+        onSuccess: async () => {
+          setEditingTeamId(null);
+          setEditingName("");
+          setMessage("Команду оновлено.");
+          await invalidateTeams();
+        },
+      },
+    );
   }
 
   function startEditing(team: TournamentTeamRoster) {
@@ -139,7 +154,9 @@ export function TournamentRegistrationPanel({
             ? paymentMutation.error.message
             : removePlayerMutation.error instanceof Error
               ? removePlayerMutation.error.message
-              : null;
+              : deleteTeamMutation.error instanceof Error
+                ? deleteTeamMutation.error.message
+                : null;
 
   return (
     <Card>
@@ -203,7 +220,7 @@ export function TournamentRegistrationPanel({
                       className="flex gap-2"
                       onSubmit={(event) => {
                         event.preventDefault();
-                        updateTeamMutation.mutate();
+                        onUpdateTeam();
                       }}
                     >
                       <Input onChange={(event) => setEditingName(event.target.value)} value={editingName} />
@@ -222,13 +239,23 @@ export function TournamentRegistrationPanel({
                     <Badge variant={team.paymentStatus === "Paid" ? "default" : "outline"}>
                       {getPaymentStatusLabel(team.paymentStatus)}
                     </Badge>
+                    {team.missingFemalePlayer ? (
+                      <Badge variant="outline" className="border-danger/40 bg-danger/10 text-danger">
+                        Для MIX потрібна хоча б одна дівчина
+                      </Badge>
+                    ) : null}
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {authenticated && registrationOpen && !admin && !currentPlayerTeam && currentPlayer?.id ? (
                     <Button
                       disabled={requestMutation.isPending}
-                      onClick={() => requestMutation.mutate(team.teamId)}
+                      onClick={() => requestMutation.requestToJoinTeam(team.teamId, {
+                        onSuccess: async () => {
+                          setMessage("Запит на вступ відправлено капітану.");
+                          await invalidateTeams();
+                        },
+                      })}
                       size="sm"
                       type="button"
                       variant="outline"
@@ -246,9 +273,9 @@ export function TournamentRegistrationPanel({
                     <Button
                       disabled={paymentMutation.isPending}
                       onClick={() =>
-                        paymentMutation.mutate({
+                        paymentMutation.updateTeamPaymentStatus({
                           teamId: team.teamId,
-                          paymentStatus: team.paymentStatus === "Paid" ? "Unpaid" : "Paid",
+                          payload: { paymentStatus: team.paymentStatus === "Paid" ? "Unpaid" : "Paid" },
                         })
                       }
                       size="icon-sm"
@@ -256,6 +283,17 @@ export function TournamentRegistrationPanel({
                       variant="outline"
                     >
                       <CreditCard aria-hidden />
+                    </Button>
+                  ) : null}
+                  {admin ? (
+                    <Button
+                      disabled={deleteTeamMutation.isPending}
+                      onClick={() => setTeamToDelete(team)}
+                      size="icon-sm"
+                      type="button"
+                      variant="destructive"
+                    >
+                      <Trash2 aria-hidden />
                     </Button>
                   ) : null}
                 </div>
@@ -272,10 +310,25 @@ export function TournamentRegistrationPanel({
                         {player.lastName} {player.firstName}
                         {player.isCaptain ? <span className="ml-2 text-xs text-muted-foreground">капітан</span> : null}
                       </span>
+                      {canManageTeam(team) ? (
+                        <TournamentPositionSelect
+                          playerId={player.playerId}
+                          teamId={team.teamId}
+                          value={player.tournamentPosition}
+                          onChanged={invalidateTeams}
+                        />
+                      ) : null}
                       {canManageTeam(team) && registrationOpen && !player.isCaptain ? (
                         <Button
                           disabled={removePlayerMutation.isPending}
-                          onClick={() => removePlayerMutation.mutate({ teamId: team.teamId, playerId: player.playerId })}
+                          onClick={() =>
+                            setPlayerToRemove({
+                              firstName: player.firstName,
+                              lastName: player.lastName,
+                              playerId: player.playerId,
+                              teamId: team.teamId,
+                            })
+                          }
                           size="icon-xs"
                           type="button"
                           variant="destructive"
@@ -300,8 +353,96 @@ export function TournamentRegistrationPanel({
             </article>
           ))}
         </div>
+        <ConfirmDialog
+          description={teamToDelete ? `Команду "${teamToDelete.teamName}" буде видалено з турніру.` : ""}
+          isPending={deleteTeamMutation.isPending}
+          onConfirm={() => {
+            if (!teamToDelete) {
+              return;
+            }
+
+            deleteTeamMutation.deleteTeam(teamToDelete.teamId, {
+              onSuccess: async () => {
+                setTeamToDelete(null);
+                await invalidateTeams();
+              },
+            });
+          }}
+          onOpenChange={(open) => {
+            if (!open) {
+              setTeamToDelete(null);
+            }
+          }}
+          open={Boolean(teamToDelete)}
+          title="Видалити команду?"
+        />
+        <ConfirmDialog
+          description={playerToRemove ? `Гравця "${playerToRemove.lastName} ${playerToRemove.firstName}" буде видалено зі складу команди.` : ""}
+          isPending={removePlayerMutation.isPending}
+          onConfirm={() => {
+            if (!playerToRemove) {
+              return;
+            }
+
+            removePlayerMutation.removeTeamPlayer(
+              { teamId: playerToRemove.teamId, playerId: playerToRemove.playerId },
+              {
+                onSuccess: async () => {
+                  setPlayerToRemove(null);
+                  await invalidateTeams();
+                },
+              },
+            );
+          }}
+          onOpenChange={(open) => {
+            if (!open) {
+              setPlayerToRemove(null);
+            }
+          }}
+          open={Boolean(playerToRemove)}
+          title="Видалити гравця зі складу?"
+        />
       </CardContent>
     </Card>
+  );
+}
+
+function TournamentPositionSelect({
+  onChanged,
+  playerId,
+  teamId,
+  value,
+}: {
+  onChanged: () => Promise<void>;
+  playerId: string;
+  teamId: string;
+  value: string | null;
+}) {
+  const positionMutation = useUpdateTeamPlayerPosition();
+
+  return (
+    <select
+      className="focus-ring h-8 min-w-36 rounded-md border border-input bg-input/30 px-2 text-xs"
+      disabled={positionMutation.isPending}
+      onChange={(event) =>
+        positionMutation.updateTeamPlayerPosition(
+          {
+            teamId,
+            playerId,
+            position: event.target.value || null,
+          },
+          { onSuccess: onChanged },
+        )
+      }
+      value={value ?? ""}
+    >
+      <option value="">Позиція</option>
+      {POSITION_OPTIONS.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -312,14 +453,8 @@ function TeamJoinRequests({ canAct, onChanged, teamId }: { canAct: boolean; onCh
     queryFn: () => teamsApi.getJoinRequests(teamId),
   });
 
-  const approveMutation = useMutation({
-    mutationFn: (requestId: string) => teamsApi.approveJoinRequest(requestId),
-    onSuccess: invalidateRequests,
-  });
-  const rejectMutation = useMutation({
-    mutationFn: (requestId: string) => teamsApi.rejectJoinRequest(requestId),
-    onSuccess: invalidateRequests,
-  });
+  const approveMutation = useApproveJoinRequest();
+  const rejectMutation = useRejectJoinRequest();
 
   async function invalidateRequests() {
     await queryClient.invalidateQueries({ queryKey: ["team-join-requests", teamId] });
@@ -344,8 +479,8 @@ function TeamJoinRequests({ canAct, onChanged, teamId }: { canAct: boolean; onCh
           approvePending={approveMutation.isPending}
           canAct={canAct}
           key={request.id}
-          onApprove={() => approveMutation.mutate(request.id)}
-          onReject={() => rejectMutation.mutate(request.id)}
+          onApprove={() => approveMutation.approveJoinRequest(request.id, { onSuccess: invalidateRequests })}
+          onReject={() => rejectMutation.rejectJoinRequest(request.id, { onSuccess: invalidateRequests })}
           rejectPending={rejectMutation.isPending}
           request={request}
         />

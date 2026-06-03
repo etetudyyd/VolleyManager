@@ -17,12 +17,14 @@ public sealed record UpdatePlayerCommand(
     string FirstName,
     string LastName,
     DateOnly? BirthDate,
-    string? Position) : ICommand;
+    string? Position,
+    string? Gender,
+    int? HeightCm) : ICommand;
 
 public static class UpdatePlayerCommandMapper
 {
     public static UpdatePlayerCommand FromRequest(Guid id, UpdatePlayerRequest request) =>
-        new(id, request.FirstName, request.LastName, request.BirthDate, request.Position);
+        new(id, request.FirstName, request.LastName, request.BirthDate, request.Position, request.Gender, request.HeightCm);
 }
 
 public sealed class UpdatePlayerHandler : ICommandHandler<PlayerResponse, UpdatePlayerCommand>
@@ -67,6 +69,8 @@ public sealed class UpdatePlayerHandler : ICommandHandler<PlayerResponse, Update
             command.LastName,
             command.BirthDate,
             command.Position,
+            command.Gender,
+            command.HeightCm,
             _timeProvider);
 
         if (updateResult.IsFailure)
@@ -86,7 +90,9 @@ public sealed class UpdatePlayerHandler : ICommandHandler<PlayerResponse, Update
             player.FirstName,
             player.LastName,
             player.BirthDate,
-            player.Position?.ToString());
+            player.Position?.ToString(),
+            player.Gender?.ToString(),
+            player.HeightCm);
     }
 }
 
@@ -97,5 +103,7 @@ public sealed class UpdatePlayerCommandValidator : AbstractValidator<UpdatePlaye
         RuleFor(command => command.FirstName).NotEmpty().MaximumLength(120);
         RuleFor(command => command.LastName).NotEmpty().MaximumLength(120);
         RuleFor(command => command.Position).MaximumLength(64);
+        RuleFor(command => command.Gender).MaximumLength(32);
+        RuleFor(command => command.HeightCm).InclusiveBetween(100, 250).When(command => command.HeightCm is not null);
     }
 }

@@ -1,10 +1,10 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Save } from "lucide-react";
 
-import { CreateMatchPayload, matchesApi, matchesQueryOptions } from "@/entities/matches/api";
+import { CreateMatchPayload, matchesQueryOptions } from "@/entities/matches/api";
 import { Match } from "@/entities/matches/types";
 import { getCurrentUser } from "@/entities/auth/api";
 import { isAdmin } from "@/entities/auth/roles";
@@ -32,6 +32,8 @@ import { formatDateTime, shortId } from "@/shared/lib/format";
 import TeamsItemSelector from "@/widgets/teams/teams-item-selector";
 import TournamentItemSelector from "@/widgets/tournaments/tournaments-item-selector";
 import { useMatchesTable } from "./model/use-matches-table";
+import { useCreateMatch } from "./model/use-create-match";
+import { useUpdateMatchScore } from "./model/use-update-match-score";
 
 const STATUS_OPTIONS = [
   { label: "Усі статуси", value: "" },
@@ -80,38 +82,8 @@ export function MatchesTable() {
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: [matchesQueryOptions.baseKey] });
 
-  const createMutation = useMutation({
-    mutationFn: (payload: CreateMatchPayload) =>
-      matchesApi.createMatch({
-        tournamentId: payload.tournamentId.trim(),
-        homeTournamentTeamId: payload.homeTournamentTeamId.trim(),
-        awayTournamentTeamId: payload.awayTournamentTeamId.trim(),
-        scheduledAt: payload.scheduledAt ? new Date(payload.scheduledAt).toISOString() : null,
-        court: payload.court?.trim() || null,
-      }),
-    onSuccess: async () => {
-      setForm(EMPTY_FORM);
-      setIsCreateOpen(false);
-      setMessage("Матч створено.");
-      await invalidate();
-    },
-  });
-
-  const scoreMutation = useMutation({
-    mutationFn: () => {
-      if (!scoreMatch) {
-        throw new Error("Оберіть матч для оновлення рахунку.");
-      }
-
-      return matchesApi.updateScore(scoreMatch.id, { sets: parseSets(setsText) });
-    },
-    onSuccess: async () => {
-      setScoreMatch(null);
-      setIsScoreOpen(false);
-      setMessage("Рахунок оновлено.");
-      await invalidate();
-    },
-  });
+  const createMutation = useCreateMatch();
+  const scoreMutation = useUpdateMatchScore();
 
   const mutationError =
     createMutation.error instanceof Error
@@ -125,13 +97,43 @@ export function MatchesTable() {
   function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage(null);
-    createMutation.mutate(form);
+    createMutation.createMatch(
+      {
+        tournamentId: form.tournamentId.trim(),
+        homeTournamentTeamId: form.homeTournamentTeamId.trim(),
+        awayTournamentTeamId: form.awayTournamentTeamId.trim(),
+        scheduledAt: form.scheduledAt ? new Date(form.scheduledAt).toISOString() : null,
+        court: form.court?.trim() || null,
+      },
+      {
+        onSuccess: async () => {
+          setForm(EMPTY_FORM);
+          setIsCreateOpen(false);
+          setMessage("Матч створено.");
+          await invalidate();
+        },
+      },
+    );
   }
 
   function onScore(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage(null);
-    scoreMutation.mutate();
+    if (!scoreMatch) {
+      return;
+    }
+
+    scoreMutation.updateMatchScore(
+      { matchId: scoreMatch.id, payload: { sets: parseSets(setsText) } },
+      {
+        onSuccess: async () => {
+          setScoreMatch(null);
+          setIsScoreOpen(false);
+          setMessage("Рахунок оновлено.");
+          await invalidate();
+        },
+      },
+    );
   }
 
   function openScore(match: Match) {

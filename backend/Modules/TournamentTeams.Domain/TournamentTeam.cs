@@ -112,4 +112,16 @@ public static class TournamentTeamErrors
 
     public static Error PlayerAlreadyInTournamentTeam =>
         Error.Conflict("tournamentTeam.player.alreadyInTeam", "Player is already in a team for this tournament.");
+
+    public static Error PlayerGenderIsRequired =>
+        Error.Validation("tournamentTeam.player.gender.required", "Player gender must be filled before joining a tournament team.", "gender");
+
+    public static Error WomenTournamentRequiresFemale =>
+        Error.Validation("tournamentTeam.player.gender.womenOnly", "This tournament accepts only female players.", "gender");
+
+    public static Error MixedTournamentRequiresFemale =>
+        Error.Validation("tournamentTeam.player.gender.mixedRequiresFemale", "Mixed tournament team must include at least one female player.", "gender");
+
+    public static Error PlayerPositionIsInvalid =>
+        Error.Validation("tournamentTeam.player.position.invalid", "Tournament player position is invalid.", "position");
 }

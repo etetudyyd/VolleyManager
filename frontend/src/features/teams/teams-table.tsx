@@ -1,10 +1,10 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, UserPlus } from "lucide-react";
 
-import { CreateTeamPayload, teamsApi, teamsQueryOptions } from "@/entities/teams/api";
+import { CreateTeamPayload, teamsQueryOptions } from "@/entities/teams/api";
 import { TournamentTeam } from "@/entities/teams/types";
 import { Button } from "@/shared/components/ui/button";
 import { EmptyState } from "@/shared/components/ui/empty-state";
@@ -30,6 +30,8 @@ import { shortId } from "@/shared/lib/format";
 import PlayersItemSelector from "@/widgets/players/players-item-selector";
 import TeamsItemSelector from "@/widgets/teams/teams-item-selector";
 import TournamentItemSelector from "@/widgets/tournaments/tournaments-item-selector";
+import { useAddTeamPlayer } from "@/features/tournament-teams/model/use-add-team-player";
+import { useCreateTeam } from "@/features/tournament-teams/model/use-create-team";
 import { useTeamsTable } from "./model/use-teams-table";
 
 const STATUS_OPTIONS = [
@@ -76,34 +78,8 @@ export function TeamsTable() {
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: [teamsQueryOptions.baseKey] });
 
-  const createMutation = useMutation({
-    mutationFn: (payload: CreateTeamPayload) =>
-      teamsApi.createTeam({
-        tournamentId: payload.tournamentId.trim(),
-        name: payload.name.trim(),
-        captainPlayerId: payload.captainPlayerId?.trim() || null,
-      }),
-    onSuccess: async () => {
-      setForm(EMPTY_FORM);
-      setTeamFormOpen(false);
-      setMessage("Команду створено.");
-      await invalidate();
-    },
-  });
-
-  const addPlayerMutation = useMutation({
-    mutationFn: () =>
-      teamsApi.addPlayer(playerForm.teamId, {
-        playerId: playerForm.playerId.trim(),
-        isCaptain: playerForm.isCaptain,
-      }),
-    onSuccess: async () => {
-      setPlayerForm(EMPTY_PLAYER_FORM);
-      setPlayerFormOpen(false);
-      setMessage("Гравця додано до команди.");
-      await invalidate();
-    },
-  });
+  const createMutation = useCreateTeam();
+  const addPlayerMutation = useAddTeamPlayer();
 
   const mutationError =
     createMutation.error instanceof Error
@@ -117,13 +93,43 @@ export function TeamsTable() {
   function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage(null);
-    createMutation.mutate(form);
+    createMutation.createTeam(
+      {
+        tournamentId: form.tournamentId.trim(),
+        name: form.name.trim(),
+        captainPlayerId: form.captainPlayerId?.trim() || null,
+      },
+      {
+        onSuccess: async () => {
+          setForm(EMPTY_FORM);
+          setTeamFormOpen(false);
+          setMessage("Команду створено.");
+          await invalidate();
+        },
+      },
+    );
   }
 
   function onAddPlayer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage(null);
-    addPlayerMutation.mutate();
+    addPlayerMutation.addTeamPlayer(
+      {
+        teamId: playerForm.teamId,
+        payload: {
+          playerId: playerForm.playerId.trim(),
+          isCaptain: playerForm.isCaptain,
+        },
+      },
+      {
+        onSuccess: async () => {
+          setPlayerForm(EMPTY_PLAYER_FORM);
+          setPlayerFormOpen(false);
+          setMessage("Гравця додано до команди.");
+          await invalidate();
+        },
+      },
+    );
   }
 
   return (

@@ -4,11 +4,14 @@ using Auth.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using SharedKernel;
 using Tournaments.Application.Features.Queries;
 using Tournaments.Application.Features.UseCases;
 using Tournaments.Contracts.Requests;
 using Tournaments.Contracts.Responses;
+using Tournaments.Domain;
+using Tournaments.Infrastructure.Persistence;
 
 
 namespace Tournaments.Presentation.Controllers;
@@ -17,6 +20,15 @@ namespace Tournaments.Presentation.Controllers;
 [Route("api/tournaments")]
 public sealed class TournamentsController : ControllerBase
 {
+    private readonly TournamentsDbContext _dbContext;
+    private readonly TimeProvider _timeProvider;
+
+    public TournamentsController(TournamentsDbContext dbContext, TimeProvider timeProvider)
+    {
+        _dbContext = dbContext;
+        _timeProvider = timeProvider;
+    }
+
     [HttpPost]
     [Authorize(Roles = AuthRoleNames.ADMIN)]
     [ProducesResponseType(typeof(Envelope<CreateTournamentResponse>), StatusCodes.Status200OK)]
@@ -76,6 +88,62 @@ public sealed class TournamentsController : ControllerBase
         return ToActionResult(result);
     }
 
+    [HttpPut("{id:guid}")]
+    [Authorize(Roles = AuthRoleNames.ADMIN)]
+    [ProducesResponseType(typeof(Envelope<TournamentDetailsResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Envelope), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(Envelope), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Update(
+        Guid id,
+        [FromBody] CreateTournamentRequest request,
+        CancellationToken cancellationToken)
+    {
+        Tournament? tournament = await _dbContext.Tournaments.FirstOrDefaultAsync(tournament => tournament.Id == id, cancellationToken);
+        if (tournament is null)
+        {
+            return Error(TournamentErrors.NotFound(id.ToString()));
+        }
+
+        UnitResult<Error> updateResult = tournament.UpdateDetails(
+            request.Title,
+            request.Description,
+            request.StartsAt,
+            request.EndsAt,
+            request.RegistrationDeadline,
+            request.MaxTeams,
+            request.MaxPlayersPerTeam,
+            request.MaxGroupsPerTeam,
+            request.TournamentType,
+            request.RegistrationFee,
+            _timeProvider);
+        if (updateResult.IsFailure)
+        {
+            return Error(updateResult.Error);
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return Ok(Envelope<TournamentDetailsResponse>.Ok(ToDetailsResponse(tournament)));
+    }
+
+    [HttpDelete("{id:guid}")]
+    [Authorize(Roles = AuthRoleNames.ADMIN)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(Envelope), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        Tournament? tournament = await _dbContext.Tournaments.FirstOrDefaultAsync(tournament => tournament.Id == id, cancellationToken);
+        if (tournament is null)
+        {
+            return Error(TournamentErrors.NotFound(id.ToString()));
+        }
+
+        _dbContext.Tournaments.Remove(tournament);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return NoContent();
+    }
+
     private IActionResult ToActionResult<TValue>(Result<TValue, Error> result)
     {
         return result.IsSuccess
@@ -98,5 +166,23 @@ public sealed class TournamentsController : ControllerBase
             ErrorType.AUTHENTICATION => StatusCodes.Status401Unauthorized,
             ErrorType.AUTHORIZATION => StatusCodes.Status403Forbidden,
             _ => StatusCodes.Status500InternalServerError,
+        };
+
+    private static TournamentDetailsResponse ToDetailsResponse(Tournament tournament) =>
+        new()
+        {
+            Id = tournament.Id,
+            Slug = tournament.Slug.Value,
+            Title = tournament.Title.Value,
+            Description = tournament.Description,
+            Status = tournament.Status.ToString(),
+            StartsAt = tournament.StartsAt,
+            EndsAt = tournament.EndsAt,
+            RegistrationDeadline = tournament.RegistrationDeadline,
+            MaxTeams = tournament.AmountOfTeamsValid.Value,
+            MaxPlayersPerTeam = tournament.PlayersPerTeamValid.Value,
+            MaxGroupsPerTeam = tournament.GroupsPerTeamValid.Value,
+            TournamentType = tournament.TournamentType.Value,
+            RegistrationFee = tournament.RegistrationFee.Value,
         };
 }

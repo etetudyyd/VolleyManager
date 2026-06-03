@@ -53,7 +53,9 @@ public sealed class GetPlayersHandler : IQueryHandler<PaginationResponse<PlayerR
                 player.FirstName,
                 player.LastName,
                 player.BirthDate,
-                player.Position == null ? null : player.Position.ToString()))
+                player.Position == null ? null : player.Position.ToString(),
+                player.Gender == null ? null : player.Gender.ToString(),
+                player.HeightCm))
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);

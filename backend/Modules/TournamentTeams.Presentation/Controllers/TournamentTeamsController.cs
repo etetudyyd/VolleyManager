@@ -12,6 +12,7 @@ using TournamentTeams.Contracts.Requests;
 using TournamentTeams.Contracts.Responses;
 using TournamentTeams.Domain;
 using TournamentTeams.Infrastructure.Persistence;
+using Tournaments.Domain.VOs;
 using Tournaments.Infrastructure.Persistence;
 
 namespace TournamentTeams.Presentation.Controllers;
@@ -94,6 +95,17 @@ public sealed class TournamentTeamsController : ControllerBase
     [HttpGet("tournaments/{tournamentId:guid}/rosters")]
     public async Task<IActionResult> GetTournamentRosters(Guid tournamentId, CancellationToken cancellationToken)
     {
+        string? tournamentType = await _tournamentsDbContext.Tournaments
+            .AsNoTracking()
+            .Where(tournament => tournament.Id == tournamentId)
+            .Select(tournament => tournament.TournamentType.Value)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (tournamentType is null)
+        {
+            return NotFound(Envelope.Fail(SharedKernel.Error.NotFound("tournament.notFound", $"Tournament '{tournamentId}' was not found.", "tournamentId")));
+        }
+
         var teams = await _dbContext.TournamentTeams
             .AsNoTracking()
             .Where(team => team.TournamentId == tournamentId)
@@ -119,7 +131,7 @@ public sealed class TournamentTeamsController : ControllerBase
                 .Where(player => player.TournamentTeamId == team.Id)
                 .OrderByDescending(player => player.IsCaptain)
                 .ThenBy(player => player.CreatedAt)
-                .Select(player => new { player.PlayerId, player.IsCaptain })
+                .Select(player => new { player.PlayerId, player.IsCaptain, player.TournamentPosition })
                 .ToListAsync(cancellationToken);
 
             List<TournamentTeamRosterPlayerResponse> rosterPlayers = rosterRows
@@ -128,8 +140,14 @@ public sealed class TournamentTeamsController : ControllerBase
                     player.PlayerId,
                     players[player.PlayerId].FirstName,
                     players[player.PlayerId].LastName,
-                    player.IsCaptain))
+                    player.IsCaptain,
+                    player.TournamentPosition))
                 .ToList();
+            bool missingFemalePlayer = string.Equals(tournamentType, nameof(TournamentTypes.MIX), StringComparison.Ordinal)
+                && rosterPlayers.Count > 0
+                && !rosterRows
+                    .Where(player => players.ContainsKey(player.PlayerId))
+                    .Any(player => players[player.PlayerId].Gender == Players.Domain.PlayerGender.Female);
 
             response.Add(new TournamentTeamRosterResponse(
                 team.Id,
@@ -138,6 +156,7 @@ public sealed class TournamentTeamsController : ControllerBase
                 team.CaptainPlayerId,
                 team.Status.ToString(),
                 team.PaymentStatus.ToString(),
+                missingFemalePlayer,
                 rosterPlayers));
         }
 
@@ -173,6 +192,12 @@ public sealed class TournamentTeamsController : ControllerBase
             {
                 return Error(TournamentTeamErrors.PlayerAlreadyInTournamentTeam);
             }
+
+            Error? genderError = await GetRosterGenderError(request.TournamentId, teamId: null, captainPlayerId.Value, cancellationToken);
+            if (genderError is not null)
+            {
+                return Error(genderError);
+            }
         }
 
         CSharpFunctionalExtensions.Result<TournamentTeam, Error> result =
@@ -181,6 +206,15 @@ public sealed class TournamentTeamsController : ControllerBase
         if (result.IsFailure)
         {
             return BadRequest(Envelope.Fail(result.Error));
+        }
+
+        if (captainPlayerId is not null && isAdmin)
+        {
+            Error? genderError = await GetRosterGenderError(result.Value.TournamentId, teamId: null, captainPlayerId.Value, cancellationToken);
+            if (genderError is not null)
+            {
+                return Error(genderError);
+            }
         }
 
         await _dbContext.TournamentTeams.AddAsync(result.Value, cancellationToken);
@@ -281,6 +315,12 @@ public sealed class TournamentTeamsController : ControllerBase
             return Error(deadlineError);
         }
 
+        Error? genderError = await GetRosterGenderError(team.TournamentId, team.Id, request.PlayerId, cancellationToken);
+        if (genderError is not null)
+        {
+            return Error(genderError);
+        }
+
         CSharpFunctionalExtensions.Result<TournamentTeamPlayer, Error> result =
             TournamentTeamPlayer.Create(team.TournamentId, team.Id, request.PlayerId, request.IsCaptain, _timeProvider);
 
@@ -293,7 +333,32 @@ public sealed class TournamentTeamsController : ControllerBase
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         TournamentTeamPlayer player = result.Value;
-        return Ok(Envelope<TournamentTeamPlayerResponse>.Ok(new TournamentTeamPlayerResponse(player.Id, player.TournamentId, player.TournamentTeamId, player.PlayerId, player.IsCaptain)));
+        return Ok(Envelope<TournamentTeamPlayerResponse>.Ok(new TournamentTeamPlayerResponse(player.Id, player.TournamentId, player.TournamentTeamId, player.PlayerId, player.IsCaptain, player.TournamentPosition)));
+    }
+
+    [Authorize(Roles = AuthRoleNames.ADMIN)]
+    [HttpDelete("{teamId:guid}")]
+    public async Task<IActionResult> Delete(Guid teamId, CancellationToken cancellationToken)
+    {
+        TournamentTeam? team = await _dbContext.TournamentTeams.FirstOrDefaultAsync(team => team.Id == teamId, cancellationToken);
+        if (team is null)
+        {
+            return NotFound(Envelope.Fail(TournamentTeamErrors.NotFound(teamId)));
+        }
+
+        List<TournamentTeamPlayer> players = await _dbContext.TournamentTeamPlayers
+            .Where(player => player.TournamentTeamId == teamId)
+            .ToListAsync(cancellationToken);
+        List<TournamentTeamJoinRequest> joinRequests = await _dbContext.TournamentTeamJoinRequests
+            .Where(request => request.TournamentTeamId == teamId)
+            .ToListAsync(cancellationToken);
+
+        _dbContext.TournamentTeamPlayers.RemoveRange(players);
+        _dbContext.TournamentTeamJoinRequests.RemoveRange(joinRequests);
+        _dbContext.TournamentTeams.Remove(team);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return NoContent();
     }
 
     [Authorize]
@@ -325,6 +390,49 @@ public sealed class TournamentTeamsController : ControllerBase
     }
 
     [Authorize]
+    [HttpPut("{teamId:guid}/players/{playerId:guid}/position")]
+    public async Task<IActionResult> UpdatePlayerPosition(
+        Guid teamId,
+        Guid playerId,
+        [FromBody] UpdateTournamentTeamPlayerPositionRequest request,
+        CancellationToken cancellationToken)
+    {
+        TournamentTeam? team = await _dbContext.TournamentTeams.FirstOrDefaultAsync(team => team.Id == teamId, cancellationToken);
+        if (team is null)
+        {
+            return NotFound(Envelope.Fail(TournamentTeamErrors.NotFound(teamId)));
+        }
+
+        if (!await CanManageTeam(team, cancellationToken))
+        {
+            return Error(TournamentTeamErrors.Forbidden);
+        }
+
+        TournamentTeamPlayer? teamPlayer = await _dbContext.TournamentTeamPlayers
+            .FirstOrDefaultAsync(player => player.TournamentTeamId == teamId && player.PlayerId == playerId, cancellationToken);
+        if (teamPlayer is null)
+        {
+            return NotFound(Envelope.Fail(SharedKernel.Error.NotFound("tournamentTeamPlayer.notFound", "Team player was not found.", "playerId")));
+        }
+
+        CSharpFunctionalExtensions.UnitResult<Error> result = teamPlayer.SetTournamentPosition(request.Position);
+        if (result.IsFailure)
+        {
+            return Error(result.Error);
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return Ok(Envelope<TournamentTeamPlayerResponse>.Ok(new TournamentTeamPlayerResponse(
+            teamPlayer.Id,
+            teamPlayer.TournamentId,
+            teamPlayer.TournamentTeamId,
+            teamPlayer.PlayerId,
+            teamPlayer.IsCaptain,
+            teamPlayer.TournamentPosition)));
+    }
+
+    [Authorize]
     [HttpPost("{teamId:guid}/join-requests")]
     public async Task<IActionResult> RequestToJoin(Guid teamId, CancellationToken cancellationToken)
     {
@@ -352,6 +460,12 @@ public sealed class TournamentTeamsController : ControllerBase
         if (alreadyInTeam)
         {
             return Error(TournamentTeamErrors.PlayerAlreadyInTournamentTeam);
+        }
+
+        Error? genderError = await GetRosterGenderError(team.TournamentId, team.Id, currentPlayer.Id, cancellationToken);
+        if (genderError is not null)
+        {
+            return Error(genderError);
         }
 
         bool alreadyPending = await _dbContext.TournamentTeamJoinRequests
@@ -414,6 +528,103 @@ public sealed class TournamentTeamsController : ControllerBase
     public async Task<IActionResult> RejectJoinRequest(Guid requestId, CancellationToken cancellationToken)
     {
         return await ProcessJoinRequest(requestId, approve: false, cancellationToken);
+    }
+
+    [Authorize]
+    [HttpGet("notifications")]
+    public async Task<IActionResult> GetNotifications(CancellationToken cancellationToken)
+    {
+        CSharpFunctionalExtensions.Result<Players.Domain.Player, Error> currentPlayerResult = await GetCurrentPlayer(cancellationToken);
+        if (currentPlayerResult.IsFailure)
+        {
+            return Error(currentPlayerResult.Error);
+        }
+
+        Guid currentPlayerId = currentPlayerResult.Value.Id;
+
+        Guid[] captainTeamIds = await _dbContext.TournamentTeams
+            .AsNoTracking()
+            .Where(team => team.CaptainPlayerId == currentPlayerId)
+            .Select(team => team.Id)
+            .ToArrayAsync(cancellationToken);
+
+        List<TeamNotificationResponse> captainNotifications = await _dbContext.TournamentTeamJoinRequests
+            .AsNoTracking()
+            .Join(
+                _dbContext.TournamentTeams.AsNoTracking(),
+                request => request.TournamentTeamId,
+                team => team.Id,
+                (request, team) => new { Request = request, Team = team })
+            .Where(row =>
+                captainTeamIds.Contains(row.Request.TournamentTeamId)
+                && row.Request.Status == TournamentTeamJoinRequestStatus.Pending)
+            .OrderByDescending(row => row.Request.CreatedAt)
+            .Select(row => new TeamNotificationResponse(
+                row.Request.Id,
+                "CaptainJoinRequest",
+                row.Request.TournamentId,
+                row.Request.TournamentTeamId,
+                row.Team.Name,
+                row.Request.PlayerId,
+                string.Empty,
+                string.Empty,
+                row.Request.Status.ToString(),
+                row.Request.CreatedAt,
+                row.Request.UpdatedAt))
+            .ToListAsync(cancellationToken);
+
+        List<TeamNotificationResponse> playerNotifications = await _dbContext.TournamentTeamJoinRequests
+            .AsNoTracking()
+            .Join(
+                _dbContext.TournamentTeams.AsNoTracking(),
+                request => request.TournamentTeamId,
+                team => team.Id,
+                (request, team) => new { Request = request, Team = team })
+            .Where(row =>
+                row.Request.PlayerId == currentPlayerId
+                && row.Request.Status != TournamentTeamJoinRequestStatus.Pending)
+            .OrderByDescending(row => row.Request.UpdatedAt)
+            .Take(10)
+            .Select(row => new TeamNotificationResponse(
+                row.Request.Id,
+                "PlayerJoinRequestResult",
+                row.Request.TournamentId,
+                row.Request.TournamentTeamId,
+                row.Team.Name,
+                row.Request.PlayerId,
+                string.Empty,
+                string.Empty,
+                row.Request.Status.ToString(),
+                row.Request.CreatedAt,
+                row.Request.UpdatedAt))
+            .ToListAsync(cancellationToken);
+
+        List<TeamNotificationResponse> notifications = captainNotifications
+            .Concat(playerNotifications)
+            .OrderByDescending(notification => notification.UpdatedAt)
+            .ToList();
+
+        Guid[] notificationPlayerIds = notifications
+            .Select(notification => notification.PlayerId)
+            .Distinct()
+            .ToArray();
+
+        Dictionary<Guid, Players.Domain.Player> players = await _playersDbContext.Players
+            .AsNoTracking()
+            .Where(player => notificationPlayerIds.Contains(player.Id))
+            .ToDictionaryAsync(player => player.Id, cancellationToken);
+
+        return Ok(Envelope<IReadOnlyList<TeamNotificationResponse>>.Ok(
+            notifications
+                .Select(notification =>
+                    players.TryGetValue(notification.PlayerId, out Players.Domain.Player? player)
+                        ? notification with
+                        {
+                            PlayerFirstName = player.FirstName,
+                            PlayerLastName = player.LastName,
+                        }
+                        : notification)
+                .ToList()));
     }
 
     private static IQueryable<TournamentTeam> ApplySorting(
@@ -484,6 +695,12 @@ public sealed class TournamentTeamsController : ControllerBase
                 return Error(TournamentTeamErrors.PlayerAlreadyInTournamentTeam);
             }
 
+            Error? genderError = await GetRosterGenderError(team.TournamentId, team.Id, joinRequest.PlayerId, cancellationToken);
+            if (genderError is not null)
+            {
+                return Error(genderError);
+            }
+
             CSharpFunctionalExtensions.Result<TournamentTeamPlayer, Error> teamPlayerResult =
                 TournamentTeamPlayer.Create(team.TournamentId, team.Id, joinRequest.PlayerId, isCaptain: false, _timeProvider);
             if (teamPlayerResult.IsFailure)
@@ -508,6 +725,41 @@ public sealed class TournamentTeamsController : ControllerBase
 
         CSharpFunctionalExtensions.Result<Players.Domain.Player, Error> currentPlayerResult = await GetCurrentPlayer(cancellationToken);
         return currentPlayerResult.IsSuccess && team.CaptainPlayerId == currentPlayerResult.Value.Id;
+    }
+
+    private async Task<Error?> GetRosterGenderError(Guid tournamentId, Guid? teamId, Guid playerId, CancellationToken cancellationToken)
+    {
+        string? tournamentType = await _tournamentsDbContext.Tournaments
+            .AsNoTracking()
+            .Where(tournament => tournament.Id == tournamentId)
+            .Select(tournament => tournament.TournamentType.Value)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (tournamentType is null)
+        {
+            return SharedKernel.Error.NotFound("tournament.notFound", $"Tournament '{tournamentId}' was not found.", "tournamentId");
+        }
+
+        Players.Domain.Player? player = await _playersDbContext.Players
+            .AsNoTracking()
+            .FirstOrDefaultAsync(player => player.Id == playerId, cancellationToken);
+        if (player is null)
+        {
+            return Players.Domain.PlayerErrors.NotFound(playerId);
+        }
+
+        if (player.Gender is null)
+        {
+            return TournamentTeamErrors.PlayerGenderIsRequired;
+        }
+
+        if (string.Equals(tournamentType, nameof(TournamentTypes.WOMEN), StringComparison.Ordinal)
+            && player.Gender != Players.Domain.PlayerGender.Female)
+        {
+            return TournamentTeamErrors.WomenTournamentRequiresFemale;
+        }
+
+        return null;
     }
 
     private async Task<CSharpFunctionalExtensions.Result<Players.Domain.Player, Error>> GetCurrentPlayer(CancellationToken cancellationToken)
