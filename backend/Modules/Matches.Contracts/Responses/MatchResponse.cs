@@ -10,4 +10,12 @@ public sealed record MatchResponse(
     string Status,
     int HomeSetsWon,
     int AwaySetsWon,
-    Guid? WinnerTournamentTeamId);
+    Guid? WinnerTournamentTeamId,
+    IReadOnlyCollection<MatchSetResponse> Sets);
+
+public sealed record MatchSetResponse(
+    Guid Id,
+    Guid MatchId,
+    int SetNumber,
+    int HomePoints,
+    int AwayPoints);

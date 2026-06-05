@@ -193,8 +193,9 @@ function ScheduleMatchCard({ match, teams }: { match: Match; teams: ReadonlyMap<
         </div>
       </div>
       {match.status === "Completed" ? (
-        <div className="mt-3 rounded-md bg-muted p-2 text-sm font-semibold">
-          Рахунок за сетами: {match.homeSetsWon}:{match.awaySetsWon}
+        <div className="mt-3 grid gap-1 rounded-md bg-muted p-2 text-sm">
+          <p className="font-semibold">Рахунок за сетами: {match.homeSetsWon}:{match.awaySetsWon}</p>
+          <p className="font-mono text-xs text-muted-foreground">{formatSetScores(match)}</p>
         </div>
       ) : null}
     </article>
@@ -221,6 +222,18 @@ function PlannedMatchCard({ match, teams }: { match: Match; teams: ReadonlyMap<s
 
 function getTeamName(teams: ReadonlyMap<string, TournamentTeam["name"]>, teamId: string) {
   return teams.get(teamId) ?? `Команда ${shortId(teamId)}`;
+}
+
+function formatSetScores(match: Match) {
+  if (match.sets.length === 0) {
+    return "Детальний рахунок сетів ще не внесено";
+  }
+
+  return match.sets
+    .slice()
+    .sort((first, second) => first.setNumber - second.setNumber)
+    .map((set) => `${set.homePoints}:${set.awayPoints}`)
+    .join(", ");
 }
 
 function getInitials(title: string) {
