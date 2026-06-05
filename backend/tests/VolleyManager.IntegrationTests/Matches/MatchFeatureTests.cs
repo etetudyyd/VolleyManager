@@ -103,6 +103,53 @@ public sealed class MatchFeatureTests : VolleyManagerBaseTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Fact]
+    public async Task GenerateMatches_WithValidRequest_CreatesRoundRobinMatches()
+    {
+        await AuthenticateAsAdmin();
+
+        Guid tournamentId = await CreateTournamentValid();
+        await CreateTournamentTeamValid(tournamentId, "Team A");
+        await CreateTournamentTeamValid(tournamentId, "Team B");
+        await CreateTournamentTeamValid(tournamentId, "Team C");
+        await CreateTournamentTeamValid(tournamentId, "Team D");
+        DateTimeOffset startAt = new(2026, 6, 10, 9, 0, 0, TimeSpan.Zero);
+        GenerateMatchesRequest request = new(tournamentId, startAt, 2, 50, "Court 1");
+
+        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/matches/generate", request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Envelope<IReadOnlyList<MatchResponse>> envelope = await ReadEnvelope<IReadOnlyList<MatchResponse>>(response);
+        Assert.NotNull(envelope.Result);
+        Assert.Equal(2, envelope.Result.Count);
+        Assert.All(envelope.Result, match =>
+        {
+            Assert.Equal(tournamentId, match.TournamentId);
+            Assert.Equal("Scheduled", match.Status);
+            Assert.Equal("Court 1", match.Court);
+        });
+        Assert.Equal(startAt.ToUniversalTime(), envelope.Result[0].ScheduledAt);
+        Assert.Equal(startAt.AddMinutes(50).ToUniversalTime(), envelope.Result[^1].ScheduledAt);
+
+        int matchCount = await ExecuteInMatchesDb(async dbContext =>
+            await dbContext.Matches.CountAsync(match => match.TournamentId == tournamentId));
+        Assert.Equal(2, matchCount);
+    }
+
+    [Fact]
+    public async Task GenerateMatches_WhenTournamentHasMatches_ReturnsConflict()
+    {
+        await AuthenticateAsAdmin();
+
+        (Guid tournamentId, Guid homeTeamId, Guid awayTeamId) = await CreateMatchTeams();
+        await Client.PostAsJsonAsync("/api/matches", new CreateMatchRequest(tournamentId, homeTeamId, awayTeamId, null, "A"));
+        GenerateMatchesRequest request = new(tournamentId, DateTimeOffset.UtcNow.AddDays(1), 1, null, null);
+
+        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/matches/generate", request);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
     private async Task<(Guid TournamentId, Guid HomeTeamId, Guid AwayTeamId)> CreateMatchTeams(
         string tournamentTitle = "Tournament",
         int startsInDays = 7)

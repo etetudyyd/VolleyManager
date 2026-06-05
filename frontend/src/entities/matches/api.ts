@@ -29,6 +29,14 @@ export type UpdateMatchScorePayload = {
   }>;
 };
 
+export type GenerateMatchesPayload = {
+  tournamentId: string;
+  startAt: string;
+  groupsCount: number;
+  matchDurationMinutes?: number | null;
+  court?: string | null;
+};
+
 export const matchesApi = {
   getMatches: async (request: MatchesFilter & { page?: number }) => {
     const response = await apiClient.get<Envelope<PaginationResponse<Match>>>(
@@ -47,6 +55,15 @@ export const matchesApi = {
   updateScore: async (id: string, request: UpdateMatchScorePayload) => {
     const response = await apiClient.put<Envelope<Match>>(
       `${routes.matches}/${id}/score`,
+      request,
+    );
+
+    return unwrapEnvelope(response.data);
+  },
+
+  generateMatches: async (request: GenerateMatchesPayload) => {
+    const response = await apiClient.post<Envelope<Match[]>>(
+      `${routes.matches}/generate`,
       request,
     );
 

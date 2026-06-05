@@ -2,9 +2,9 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Save } from "lucide-react";
+import { CalendarPlus, Plus, Save } from "lucide-react";
 
-import { CreateMatchPayload, matchesQueryOptions } from "@/entities/matches/api";
+import { CreateMatchPayload, GenerateMatchesPayload, matchesQueryOptions } from "@/entities/matches/api";
 import { Match } from "@/entities/matches/types";
 import { teamsApi } from "@/entities/teams/api";
 import { TournamentTeam } from "@/entities/teams/types";
@@ -35,6 +35,7 @@ import TeamsItemSelector from "@/widgets/teams/teams-item-selector";
 import TournamentItemSelector from "@/widgets/tournaments/tournaments-item-selector";
 import { useMatchesTable } from "./model/use-matches-table";
 import { useCreateMatch } from "./model/use-create-match";
+import { useGenerateMatches } from "./model/use-generate-matches";
 import { useUpdateMatchScore } from "./model/use-update-match-score";
 
 const STATUS_OPTIONS = [
@@ -60,14 +61,24 @@ const EMPTY_FORM: CreateMatchPayload = {
   court: "Школа №232",
 };
 
+const EMPTY_GENERATE_FORM: GenerateMatchesPayload = {
+  tournamentId: "",
+  startAt: "",
+  groupsCount: 1,
+  matchDurationMinutes: 50,
+  court: "Школа №232",
+};
+
 export function MatchesTable() {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState("");
   const [sortBy, setSortBy] = useState("scheduledAt");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [form, setForm] = useState<CreateMatchPayload>(EMPTY_FORM);
+  const [generateForm, setGenerateForm] = useState<GenerateMatchesPayload>(EMPTY_GENERATE_FORM);
   const [scoreMatch, setScoreMatch] = useState<Match | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isGenerateOpen, setIsGenerateOpen] = useState(false);
   const [isScoreOpen, setIsScoreOpen] = useState(false);
   const [setsText, setSetsText] = useState("1:25:20\n2:25:18\n3:25:22");
   const [message, setMessage] = useState<string | null>(null);
@@ -100,15 +111,24 @@ export function MatchesTable() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: [matchesQueryOptions.baseKey] });
 
   const createMutation = useCreateMatch();
+  const generateMutation = useGenerateMatches();
   const scoreMutation = useUpdateMatchScore();
 
   const mutationError =
     createMutation.error instanceof Error
       ? createMutation.error.message
-      : scoreMutation.error instanceof Error
-        ? scoreMutation.error.message
-        : null;
+      : generateMutation.error instanceof Error
+        ? generateMutation.error.message
+        : scoreMutation.error instanceof Error
+          ? scoreMutation.error.message
+          : null;
   const isCreateFormIncomplete = !form.tournamentId.trim() || !form.homeTournamentTeamId.trim() || !form.awayTournamentTeamId.trim();
+  const isGenerateFormIncomplete = !generateForm.tournamentId.trim()
+    || !generateForm.startAt.trim()
+    || generateForm.groupsCount <= 0
+    || (generateForm.matchDurationMinutes !== null
+      && generateForm.matchDurationMinutes !== undefined
+      && generateForm.matchDurationMinutes <= 0);
   const isScoreFormIncomplete = !scoreMatch || !setsText.trim();
 
   function onCreate(event: FormEvent<HTMLFormElement>) {
@@ -127,6 +147,29 @@ export function MatchesTable() {
           setForm(EMPTY_FORM);
           setIsCreateOpen(false);
           setMessage("Матч створено.");
+          await invalidate();
+        },
+      },
+    );
+  }
+
+  function onGenerate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage(null);
+
+    generateMutation.generateMatches(
+      {
+        tournamentId: generateForm.tournamentId.trim(),
+        startAt: new Date(generateForm.startAt).toISOString(),
+        groupsCount: generateForm.groupsCount,
+        matchDurationMinutes: generateForm.matchDurationMinutes,
+        court: generateForm.court?.trim() || null,
+      },
+      {
+        onSuccess: async (matches) => {
+          setGenerateForm(EMPTY_GENERATE_FORM);
+          setIsGenerateOpen(false);
+          setMessage(`Згенеровано матчів: ${matches.length}.`);
           await invalidate();
         },
       },
@@ -175,10 +218,16 @@ export function MatchesTable() {
             </select>
           </div>
           {canManageMatches ? (
-            <Button onClick={() => setIsCreateOpen(true)} type="button">
-              <Plus aria-hidden />
-              Новий матч
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => setIsGenerateOpen(true)} type="button" variant="secondary">
+                <CalendarPlus aria-hidden />
+                Згенерувати
+              </Button>
+              <Button onClick={() => setIsCreateOpen(true)} type="button">
+                <Plus aria-hidden />
+                Новий матч
+              </Button>
+            </div>
           ) : null}
         </div>
         {message ? <p className="text-sm text-success">{message}</p> : null}
@@ -230,6 +279,63 @@ export function MatchesTable() {
             <Button disabled={createMutation.isPending || isCreateFormIncomplete} type="submit">
               <Plus aria-hidden />
               Створити матч
+            </Button>
+          </form>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={isGenerateOpen} onOpenChange={setIsGenerateOpen}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+          <SheetHeader>
+            <SheetTitle>Генерація матчів</SheetTitle>
+            <SheetDescription>Створіть груповий розклад round-robin для команд турніру.</SheetDescription>
+          </SheetHeader>
+          <form className="grid gap-3 px-6 pb-6" onSubmit={onGenerate}>
+            <TournamentItemSelector
+              selectedItemsIds={generateForm.tournamentId ? [generateForm.tournamentId] : []}
+              onTournamentChange={(itemIds) =>
+                setGenerateForm((value) => ({
+                  ...value,
+                  tournamentId: itemIds[itemIds.length - 1] ?? "",
+                }))
+              }
+            />
+            <Input
+              onChange={(event) => setGenerateForm((value) => ({ ...value, startAt: event.target.value }))}
+              type="datetime-local"
+              value={generateForm.startAt}
+            />
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Input
+                min={1}
+                onChange={(event) =>
+                  setGenerateForm((value) => ({ ...value, groupsCount: Number(event.target.value) || 1 }))
+                }
+                placeholder="Кількість груп"
+                type="number"
+                value={generateForm.groupsCount}
+              />
+              <Input
+                min={10}
+                onChange={(event) =>
+                  setGenerateForm((value) => ({
+                    ...value,
+                    matchDurationMinutes: event.target.value ? Number(event.target.value) : null,
+                  }))
+                }
+                placeholder="Тривалість, хв"
+                type="number"
+                value={generateForm.matchDurationMinutes ?? ""}
+              />
+            </div>
+            <Input
+              onChange={(event) => setGenerateForm((value) => ({ ...value, court: event.target.value || null }))}
+              placeholder="Локація"
+              value={generateForm.court ?? ""}
+            />
+            <Button disabled={generateMutation.isPending || isGenerateFormIncomplete} type="submit" variant="secondary">
+              <CalendarPlus aria-hidden />
+              Згенерувати розклад
             </Button>
           </form>
         </SheetContent>

@@ -1,9 +1,13 @@
 using Auth.Contracts;
+using Core.Abstractions;
+using CSharpFunctionalExtensions;
+using Matches.Application.Features.GenerateMatches;
 using Matches.Contracts.Requests;
 using Matches.Contracts.Responses;
 using Matches.Domain;
 using Matches.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel;
@@ -17,7 +21,9 @@ public sealed class MatchesController : ControllerBase
     private readonly MatchesDbContext _dbContext;
     private readonly TimeProvider _timeProvider;
 
-    public MatchesController(MatchesDbContext dbContext, TimeProvider timeProvider)
+    public MatchesController(
+        MatchesDbContext dbContext,
+        TimeProvider timeProvider)
     {
         _dbContext = dbContext;
         _timeProvider = timeProvider;
@@ -106,6 +112,19 @@ public sealed class MatchesController : ControllerBase
         return Ok(Envelope<MatchResponse>.Ok(ToResponse(result.Value)));
     }
 
+    [HttpPost("generate")]
+    [Authorize(Roles = AuthRoleNames.ADMIN)]
+    public async Task<IActionResult> Generate(
+        [FromBody] GenerateMatchesRequest request,
+        [FromServices] ICommandHandler<IReadOnlyList<MatchResponse>, GenerateMatchesCommand> handler,
+        CancellationToken cancellationToken)
+    {
+        GenerateMatchesCommand command = GenerateMatchesCommandMapper.FromRequest(request);
+        Result<IReadOnlyList<MatchResponse>, Error> result = await handler.Handle(command, cancellationToken);
+
+        return ToActionResult(result);
+    }
+
     [HttpPut("{id:guid}/score")]
     [Authorize(Roles = AuthRoleNames.ADMIN)]
     public async Task<IActionResult> UpdateScore(Guid id, [FromBody] UpdateMatchScoreRequest request, CancellationToken cancellationToken)
@@ -153,6 +172,28 @@ public sealed class MatchesController : ControllerBase
                     set.HomePoints,
                     set.AwayPoints))
                 .ToArray());
+
+    private IActionResult ToActionResult<TValue>(Result<TValue, Error> result)
+    {
+        return result.IsSuccess
+            ? Ok(Envelope<TValue>.Ok(result.Value))
+            : Error(result.Error);
+    }
+
+    private ObjectResult Error(Error error)
+    {
+        int statusCode = error.Type switch
+        {
+            ErrorType.VALIDATION => StatusCodes.Status400BadRequest,
+            ErrorType.NOT_FOUND => StatusCodes.Status404NotFound,
+            ErrorType.CONFLICT => StatusCodes.Status409Conflict,
+            ErrorType.AUTHENTICATION => StatusCodes.Status401Unauthorized,
+            ErrorType.AUTHORIZATION => StatusCodes.Status403Forbidden,
+            _ => StatusCodes.Status500InternalServerError,
+        };
+
+        return StatusCode(statusCode, Envelope.Fail(error));
+    }
 
     private static IQueryable<Match> ApplySorting(
         IQueryable<Match> query,
