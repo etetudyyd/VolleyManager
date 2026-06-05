@@ -10,6 +10,7 @@ export type Match = {
   homeSetsWon: number;
   awaySetsWon: number;
   winnerTournamentTeamId: string | null;
+  sets: MatchSet[];
 };
 
 export type MatchSet = {

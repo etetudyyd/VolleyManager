@@ -30,7 +30,9 @@ public sealed class MatchesController : ControllerBase
     {
         int normalizedPage = Math.Max(1, request.Page ?? PaginationConstants.DEFAULT_PAGE);
         int normalizedPageSize = NormalizePageSize(request.PageSize);
-        IQueryable<Match> query = _dbContext.Matches.AsNoTracking();
+        IQueryable<Match> query = _dbContext.Matches
+            .AsNoTracking()
+            .Include(match => match.Sets);
 
         if (request.TournamentId is not null)
         {
@@ -58,7 +60,16 @@ public sealed class MatchesController : ControllerBase
                 match.Status.ToString(),
                 match.HomeSetsWon,
                 match.AwaySetsWon,
-                match.WinnerTournamentTeamId))
+                match.WinnerTournamentTeamId,
+                match.Sets
+                    .OrderBy(set => set.SetNumber)
+                    .Select(set => new MatchSetResponse(
+                        set.Id,
+                        set.MatchId,
+                        set.SetNumber,
+                        set.HomePoints,
+                        set.AwayPoints))
+                    .ToArray()))
             .Skip((normalizedPage - 1) * normalizedPageSize)
             .Take(normalizedPageSize)
             .ToListAsync(cancellationToken);
@@ -132,7 +143,16 @@ public sealed class MatchesController : ControllerBase
             match.Status.ToString(),
             match.HomeSetsWon,
             match.AwaySetsWon,
-            match.WinnerTournamentTeamId);
+            match.WinnerTournamentTeamId,
+            match.Sets
+                .OrderBy(set => set.SetNumber)
+                .Select(set => new MatchSetResponse(
+                    set.Id,
+                    set.MatchId,
+                    set.SetNumber,
+                    set.HomePoints,
+                    set.AwayPoints))
+                .ToArray());
 
     private static IQueryable<Match> ApplySorting(
         IQueryable<Match> query,
