@@ -1,3 +1,6 @@
+using Core.Database;
+using Matches.Application.Abstractions;
+using Matches.Contracts;
 using Matches.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -16,6 +19,9 @@ public static class ServiceRegistration
             options.UseNpgsql(
                 connectionString,
                 npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__ef_migrations_history", "matches")));
+
+        services.AddScoped<IMatchScheduleRepository, MatchScheduleRepository>();
+        services.AddScoped<ITransactionManager<MatchesModule>, MatchesTransactionManager>();
 
         return services;
     }

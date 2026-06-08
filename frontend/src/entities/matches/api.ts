@@ -8,6 +8,7 @@ import { Match } from "./types";
 export type MatchesFilter = {
   status?: string;
   tournamentId?: string;
+  tournamentIds?: string[];
   pageSize?: number;
   sortBy?: string;
   sortDirection?: "asc" | "desc";
@@ -29,11 +30,43 @@ export type UpdateMatchScorePayload = {
   }>;
 };
 
+export type GenerateMatchesPayload = {
+  tournamentId: string;
+  startAt: string;
+  groupsCount: number;
+  matchDurationMinutes?: number | null;
+  court?: string | null;
+  includePlayoffTemplates?: boolean;
+  playoffTeamsCount?: number | null;
+};
+
+export type UpdateMatchPayload = {
+  homeTournamentTeamId?: string | null;
+  awayTournamentTeamId?: string | null;
+  scheduledAt?: string | null;
+  court?: string | null;
+};
+
+export type UpdateMatchStatusPayload = {
+  status: string;
+};
+
+export type RotateGamesPayload = {
+  firstMatchId: string;
+  secondMatchId: string;
+};
+
 export const matchesApi = {
   getMatches: async (request: MatchesFilter & { page?: number }) => {
+    const { tournamentIds, ...params } = request;
     const response = await apiClient.get<Envelope<PaginationResponse<Match>>>(
       routes.matches,
-      { params: request },
+      {
+        params: {
+          ...params,
+          tournamentIds: tournamentIds && tournamentIds.length > 0 ? tournamentIds.join(",") : undefined,
+        },
+      },
     );
 
     return unwrapEnvelope(response.data);
@@ -47,6 +80,55 @@ export const matchesApi = {
   updateScore: async (id: string, request: UpdateMatchScorePayload) => {
     const response = await apiClient.put<Envelope<Match>>(
       `${routes.matches}/${id}/score`,
+      request,
+    );
+
+    return unwrapEnvelope(response.data);
+  },
+
+  updateMatch: async (id: string, request: UpdateMatchPayload) => {
+    const response = await apiClient.put<Envelope<Match>>(
+      `${routes.matches}/${id}`,
+      request,
+    );
+
+    return unwrapEnvelope(response.data);
+  },
+
+  deleteMatch: async (id: string) => {
+    const response = await apiClient.delete<Envelope<{ id: string }>>(`${routes.matches}/${id}`);
+    return unwrapEnvelope(response.data);
+  },
+
+  updateStatus: async (id: string, request: UpdateMatchStatusPayload) => {
+    const response = await apiClient.put<Envelope<Match>>(
+      `${routes.matches}/${id}/status`,
+      request,
+    );
+
+    return unwrapEnvelope(response.data);
+  },
+
+  rotateGames: async (request: RotateGamesPayload) => {
+    const response = await apiClient.put<Envelope<Match[]>>(
+      `${routes.matches}/rotate`,
+      request,
+    );
+
+    return unwrapEnvelope(response.data);
+  },
+
+  syncStatuses: async () => {
+    const response = await apiClient.post<Envelope<{ changed: number }>>(
+      `${routes.matches}/sync-statuses`,
+    );
+
+    return unwrapEnvelope(response.data);
+  },
+
+  generateMatches: async (request: GenerateMatchesPayload) => {
+    const response = await apiClient.post<Envelope<Match[]>>(
+      `${routes.matches}/generate`,
       request,
     );
 

@@ -11,6 +11,7 @@
     <Project Path="Modules/Auth.Presentation/Auth.Presentation.csproj" />
   </Folder>
   <Folder Name="/Modules/Matches/">
+    <Project Path="Modules/Matches.Application/Matches.Application.csproj" />
     <Project Path="Modules/Matches.Contracts/Matches.Contracts.csproj" />
     <Project Path="Modules/Matches.Domain/Matches.Domain.csproj" />
     <Project Path="Modules/Matches.Infrastructure/Matches.Infrastructure.csproj" />

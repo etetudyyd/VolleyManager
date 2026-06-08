@@ -3,7 +3,8 @@ import { useRouter } from "next/navigation";
 import { z } from "zod";
 
 import { register } from "@/entities/auth/api";
-import { EnvelopeError } from "@/shared/api/errors";
+import { getUserFacingErrorMessage } from "@/shared/api/errors";
+import { useToast } from "@/shared/components/ui/toaster";
 
 type RegisterFieldName = "email" | "password" | "firstName" | "lastName";
 export type RegisterFieldErrors = Partial<Record<RegisterFieldName, string>>;
@@ -31,6 +32,7 @@ function getFieldErrors(error: z.ZodError): RegisterFieldErrors {
 
 export function useRegisterForm() {
   const router = useRouter();
+  const { showToast } = useToast();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -65,13 +67,21 @@ export function useRegisterForm() {
       }
 
       await register(parsed.data);
+      showToast({
+        title: "Акаунт створено",
+        description: "Тепер можна увійти в систему.",
+        variant: "success",
+      });
       router.push("/login");
     } catch (caughtError) {
-      setFormError(
-        caughtError instanceof EnvelopeError
-          ? caughtError.firstMessage
-          : "Не вдалося створити акаунт.",
-      );
+      const message = getUserFacingErrorMessage(caughtError, "Не вдалося створити акаунт.");
+
+      setFormError(message);
+      showToast({
+        title: "Не вдалося створити акаунт",
+        description: message,
+        variant: "error",
+      });
     } finally {
       setIsSubmitting(false);
     }

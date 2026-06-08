@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TournamentTeams.Contracts;
 using TournamentTeams.Infrastructure.Persistence;
 
 namespace TournamentTeams.Infrastructure;
@@ -16,6 +17,8 @@ public static class ServiceRegistration
             options.UseNpgsql(
                 connectionString,
                 npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__ef_migrations_history", "tournament_teams")));
+
+        services.AddScoped<ITournamentTeamLookup, TournamentTeamLookup>();
 
         return services;
     }

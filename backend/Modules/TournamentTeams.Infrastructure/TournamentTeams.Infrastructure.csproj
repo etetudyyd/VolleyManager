@@ -12,6 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\TournamentTeams.Contracts\TournamentTeams.Contracts.csproj" />
     <ProjectReference Include="..\TournamentTeams.Domain\TournamentTeams.Domain.csproj" />
   </ItemGroup>
 </Project>

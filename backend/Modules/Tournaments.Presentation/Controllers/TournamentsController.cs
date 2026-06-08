@@ -144,6 +144,58 @@ public sealed class TournamentsController : ControllerBase
         return NoContent();
     }
 
+    [HttpPut("{id:guid}/status")]
+    [Authorize(Roles = AuthRoleNames.ADMIN)]
+    public async Task<IActionResult> UpdateStatus(
+        Guid id,
+        [FromBody] UpdateTournamentStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        Tournament? tournament = await _dbContext.Tournaments.FirstOrDefaultAsync(tournament => tournament.Id == id, cancellationToken);
+        if (tournament is null)
+        {
+            return Error(TournamentErrors.NotFound(id.ToString()));
+        }
+
+        if (!Enum.TryParse(request.Status, ignoreCase: true, out TournamentStatus status))
+        {
+            return Error(SharedKernel.Error.Validation("tournament.status.invalid", "Tournament status is invalid.", "status"));
+        }
+
+        UnitResult<Error> result = tournament.SetStatus(status, _timeProvider);
+        if (result.IsFailure)
+        {
+            return Error(result.Error);
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return Ok(Envelope<TournamentDetailsResponse>.Ok(ToDetailsResponse(tournament)));
+    }
+
+    [HttpPost("sync-statuses")]
+    [Authorize(Roles = AuthRoleNames.ADMIN)]
+    public async Task<IActionResult> SyncStatuses(CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        List<Tournament> tournaments = await _dbContext.Tournaments
+            .Where(tournament => tournament.Status != TournamentStatus.Archived)
+            .ToListAsync(cancellationToken);
+
+        int changed = 0;
+        foreach (Tournament tournament in tournaments)
+        {
+            if (tournament.ApplyDateStatus(now, _timeProvider))
+            {
+                changed++;
+            }
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return Ok(Envelope<object>.Ok(new { changed }));
+    }
+
     private IActionResult ToActionResult<TValue>(Result<TValue, Error> result)
     {
         return result.IsSuccess

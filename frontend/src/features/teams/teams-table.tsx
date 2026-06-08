@@ -1,10 +1,9 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, UserPlus } from "lucide-react";
 
-import { CreateTeamPayload, teamsQueryOptions } from "@/entities/teams/api";
+import { CreateTeamPayload } from "@/entities/teams/api";
 import { TournamentTeam } from "@/entities/teams/types";
 import { Button } from "@/shared/components/ui/button";
 import { EmptyState } from "@/shared/components/ui/empty-state";
@@ -53,10 +52,9 @@ const EMPTY_FORM: CreateTeamPayload = {
   captainPlayerId: null,
 };
 
-const EMPTY_PLAYER_FORM = { teamId: "", playerId: "", isCaptain: false };
+const EMPTY_PLAYER_FORM = { teamId: "", playerIds: [] as string[], isCaptain: false };
 
 export function TeamsTable() {
-  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [sortBy, setSortBy] = useState("name");
@@ -65,7 +63,6 @@ export function TeamsTable() {
   const [playerForm, setPlayerForm] = useState(EMPTY_PLAYER_FORM);
   const [teamFormOpen, setTeamFormOpen] = useState(false);
   const [playerFormOpen, setPlayerFormOpen] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
 
   const { teams, totalItems, isPending, isError, error, cursorRef, isFetchingNextPage } =
     useTeamsTable({
@@ -76,23 +73,14 @@ export function TeamsTable() {
       sortDirection,
     });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: [teamsQueryOptions.baseKey] });
-
   const createMutation = useCreateTeam();
   const addPlayerMutation = useAddTeamPlayer();
 
-  const mutationError =
-    createMutation.error instanceof Error
-      ? createMutation.error.message
-      : addPlayerMutation.error instanceof Error
-        ? addPlayerMutation.error.message
-        : null;
   const isCreateFormIncomplete = !form.tournamentId.trim() || !form.name.trim();
-  const isAddPlayerFormIncomplete = !playerForm.teamId.trim() || !playerForm.playerId.trim();
+  const isAddPlayerFormIncomplete = !playerForm.teamId.trim() || playerForm.playerIds.length === 0;
 
   function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage(null);
     createMutation.createTeam(
       {
         tournamentId: form.tournamentId.trim(),
@@ -103,8 +91,6 @@ export function TeamsTable() {
         onSuccess: async () => {
           setForm(EMPTY_FORM);
           setTeamFormOpen(false);
-          setMessage("Команду створено.");
-          await invalidate();
         },
       },
     );
@@ -112,12 +98,11 @@ export function TeamsTable() {
 
   function onAddPlayer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage(null);
     addPlayerMutation.addTeamPlayer(
       {
         teamId: playerForm.teamId,
         payload: {
-          playerId: playerForm.playerId.trim(),
+          playerIds: playerForm.playerIds,
           isCaptain: playerForm.isCaptain,
         },
       },
@@ -125,8 +110,6 @@ export function TeamsTable() {
         onSuccess: async () => {
           setPlayerForm(EMPTY_PLAYER_FORM);
           setPlayerFormOpen(false);
-          setMessage("Гравця додано до команди.");
-          await invalidate();
         },
       },
     );
@@ -163,8 +146,6 @@ export function TeamsTable() {
             </Button>
           </div>
         </div>
-        {message ? <p className="text-sm text-success">{message}</p> : null}
-        {mutationError ? <p className="text-sm text-danger">{mutationError}</p> : null}
       </div>
 
       <Sheet open={teamFormOpen} onOpenChange={setTeamFormOpen}>
@@ -210,13 +191,24 @@ export function TeamsTable() {
               }
             />
             <PlayersItemSelector
-              selectedItemsIds={playerForm.playerId ? [playerForm.playerId] : []}
+              selectedItemsIds={playerForm.playerIds}
               onPlayerChange={(itemIds) =>
-                setPlayerForm((value) => ({ ...value, playerId: itemIds[itemIds.length - 1] ?? "" }))
+                setPlayerForm((value) => ({
+                  ...value,
+                  playerIds: itemIds,
+                  isCaptain: itemIds.length > 1 ? false : value.isCaptain,
+                }))
               }
+              placeholder="Оберіть гравців"
+              maxDisplayCount={3}
             />
             <label className="flex items-center gap-2 text-sm">
-              <input checked={playerForm.isCaptain} onChange={(event) => setPlayerForm((value) => ({ ...value, isCaptain: event.target.checked }))} type="checkbox" />
+              <input
+                checked={playerForm.isCaptain}
+                disabled={playerForm.playerIds.length > 1}
+                onChange={(event) => setPlayerForm((value) => ({ ...value, isCaptain: event.target.checked }))}
+                type="checkbox"
+              />
               Капітан
             </label>
             <Button disabled={addPlayerMutation.isPending || isAddPlayerFormIncomplete} type="submit" variant="secondary">

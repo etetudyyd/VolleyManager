@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="CSharpFunctionalExtensions" />
+    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\Core\Core.csproj" />
+    <ProjectReference Include="..\..\Shared\SharedKernel\SharedKernel.csproj" />
+    <ProjectReference Include="..\Matches.Contracts\Matches.Contracts.csproj" />
+    <ProjectReference Include="..\Matches.Domain\Matches.Domain.csproj" />
+    <ProjectReference Include="..\TournamentTeams.Contracts\TournamentTeams.Contracts.csproj" />
+  </ItemGroup>
+</Project>

@@ -63,6 +63,23 @@ export const tournamentsApi = {
     return unwrapEnvelope(response.data);
   },
 
+  updateStatus: async (id: string, status: string) => {
+    const response = await apiClient.put<Envelope<TournamentDetails>>(
+      `${routes.tournaments}/${id}/status`,
+      { status },
+    );
+
+    return unwrapEnvelope(response.data);
+  },
+
+  syncStatuses: async () => {
+    const response = await apiClient.post<Envelope<{ changed: number }>>(
+      `${routes.tournaments}/sync-statuses`,
+    );
+
+    return unwrapEnvelope(response.data);
+  },
+
   deleteTournament: async (id: string) => {
     await apiClient.delete(`${routes.tournaments}/${id}`);
   },

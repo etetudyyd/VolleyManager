@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Edit3, Eye, Plus, Save, Search, Trash2 } from "lucide-react";
 
-import { PlayerPayload, playersQueryOptions } from "@/entities/players/api";
+import { PlayerPayload } from "@/entities/players/api";
 import { Player } from "@/entities/players/types";
 import { getCurrentUser } from "@/entities/auth/api";
 import { isAdmin } from "@/entities/auth/roles";
@@ -68,7 +68,6 @@ const EMPTY_FORM: PlayerPayload = {
 };
 
 export function PlayersTable() {
-  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [position, setPosition] = useState("");
   const [sortBy, setSortBy] = useState("lastName");
@@ -77,7 +76,6 @@ export function PlayersTable() {
   const [editing, setEditing] = useState<Player | null>(null);
   const [playerToDelete, setPlayerToDelete] = useState<Player | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
 
   const { players, totalItems, isPending, isError, error, cursorRef, isFetchingNextPage } =
     usePlayersTable({
@@ -90,23 +88,14 @@ export function PlayersTable() {
   const currentUserQuery = useQuery({ queryKey: ["auth", "me"], queryFn: getCurrentUser, retry: false });
   const canManagePlayers = isAdmin(currentUserQuery.data);
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: [playersQueryOptions.baseKey] });
-
   const saveMutation = useSavePlayer(editing?.id);
   const deleteMutation = useDeletePlayer();
 
-  const mutationError =
-    saveMutation.error instanceof Error
-      ? saveMutation.error.message
-      : deleteMutation.error instanceof Error
-        ? deleteMutation.error.message
-        : null;
   const isSaveFormIncomplete = !form.firstName.trim() || !form.lastName.trim();
 
   function openCreateForm() {
     setEditing(null);
     setForm(EMPTY_FORM);
-    setMessage(null);
     setIsFormOpen(true);
   }
 
@@ -121,7 +110,6 @@ export function PlayersTable() {
       gender: player.gender,
       heightCm: player.heightCm,
     });
-    setMessage(null);
     setIsFormOpen(true);
   }
 
@@ -133,12 +121,9 @@ export function PlayersTable() {
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage(null);
     saveMutation.savePlayer(normalizePayload(form), {
       onSuccess: async () => {
-        setMessage(editing ? "Гравця оновлено." : "Гравця створено.");
         closeForm();
-        await invalidate();
       },
     });
   }
@@ -167,8 +152,6 @@ export function PlayersTable() {
             </select>
           </div>       
         </div>
-        {message ? <p className="text-sm text-success">{message}</p> : null}
-        {mutationError ? <p className="text-sm text-danger">{mutationError}</p> : null}
       </div>
 
       <Sheet open={isFormOpen} onOpenChange={(open) => (open ? setIsFormOpen(true) : closeForm())}>
@@ -287,9 +270,7 @@ export function PlayersTable() {
 
           deleteMutation.deletePlayer(playerToDelete.id, {
             onSuccess: async () => {
-              setMessage("Гравця видалено.");
               setPlayerToDelete(null);
-              await invalidate();
             },
           });
         }}

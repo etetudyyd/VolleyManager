@@ -6,6 +6,8 @@ public sealed record GetMatchesRequest
 {
     public Guid? TournamentId { get; init; }
 
+    public string? TournamentIds { get; init; } = string.Empty;
+
     public string? Status { get; init; } = string.Empty;
 
     public int? Page { get; init; } = PaginationConstants.DEFAULT_PAGE;

@@ -7,10 +7,11 @@ import { Loader2, LogIn, UserPlus } from "lucide-react";
 import { z } from "zod";
 
 import { login, register } from "@/entities/auth/api";
-import { EnvelopeError } from "@/shared/api/errors";
+import { EnvelopeError, getUserFacingErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
+import { useToast } from "@/shared/components/ui/toaster";
 
 type AuthFormMode = "login" | "register";
 type AuthFieldName = "email" | "password" | "firstName" | "lastName";
@@ -89,6 +90,7 @@ function FieldError({ message }: { message?: string }) {
 
 export function AuthForm({ mode }: { mode: AuthFormMode }) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -121,6 +123,11 @@ export function AuthForm({ mode }: { mode: AuthFormMode }) {
         }
 
         await register(parsed.data);
+        showToast({
+          title: "Акаунт створено",
+          description: "Тепер можна увійти в систему.",
+          variant: "success",
+        });
         router.push("/login");
       } else {
         const parsed = loginSchema.safeParse({ email, password });
@@ -131,12 +138,26 @@ export function AuthForm({ mode }: { mode: AuthFormMode }) {
         }
 
         await login(parsed.data);
+        showToast({
+          title: "Вхід виконано",
+          description: "Профіль завантажується.",
+          variant: "success",
+        });
         router.push("/profile");
         router.refresh();
       }
     } catch (caughtError) {
       if (caughtError instanceof EnvelopeError) {
-        setFormError(isRegister ? caughtError.firstMessage : "Невірний email або пароль.");
+        const message = isRegister
+          ? getUserFacingErrorMessage(caughtError, "Не вдалося створити акаунт.")
+          : "Невірний email або пароль.";
+
+        setFormError(message);
+        showToast({
+          title: isRegister ? "Не вдалося створити акаунт" : "Не вдалося увійти",
+          description: message,
+          variant: "error",
+        });
 
         if (!isRegister) {
           setAttemptInfo(getLoginAttemptInfo(caughtError));
@@ -145,7 +166,16 @@ export function AuthForm({ mode }: { mode: AuthFormMode }) {
         return;
       }
 
-      setFormError(isRegister ? "Не вдалося створити акаунт." : "Невірний email або пароль.");
+      const message = isRegister
+        ? getUserFacingErrorMessage(caughtError, "Не вдалося створити акаунт.")
+        : "Невірний email або пароль.";
+
+      setFormError(message);
+      showToast({
+        title: isRegister ? "Не вдалося створити акаунт" : "Не вдалося увійти",
+        description: message,
+        variant: "error",
+      });
     } finally {
       setIsSubmitting(false);
     }

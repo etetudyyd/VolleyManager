@@ -42,7 +42,8 @@ export default async function TournamentDetailsPage({
     ]);
 
     const plannedMatches = matches.items.filter((match) => match.status === "Scheduled");
-    const groupedMatches = groupMatchesByDate(matches.items);
+    const groupedMatches = groupMatchesByStageAndDate(matches.items);
+    const plannedMatchGroups = groupMatchesByStage(plannedMatches);
     const teamNames = new Map(teams.items.map((team) => [team.id, team.name]));
 
     return (
@@ -107,17 +108,22 @@ export default async function TournamentDetailsPage({
             </CardHeader>
             <CardContent className="space-y-4">
               {groupedMatches.length > 0 ? (
-                groupedMatches.map((group) => (
-                  <div className="space-y-2" key={group.dateLabel}>
-                    <div className="flex items-center gap-2 text-sm font-semibold">
-                      <CalendarClock className="text-primary" size={16} />
-                      {group.dateLabel}
-                    </div>
-                    <div className="grid gap-2">
-                      {group.matches.map((match) => (
-                        <ScheduleMatchCard key={match.id} match={match} teams={teamNames} />
-                      ))}
-                    </div>
+                groupedMatches.map((stageGroup) => (
+                  <div className="space-y-3" key={stageGroup.stage}>
+                    <StageSectionHeader stage={stageGroup.stage} />
+                    {stageGroup.dateGroups.map((group) => (
+                      <div className="space-y-2" key={`${stageGroup.stage}-${group.dateLabel}`}>
+                        <div className="flex items-center gap-2 text-sm font-semibold">
+                          <CalendarClock className="text-primary" size={16} />
+                          {group.dateLabel}
+                        </div>
+                        <div className="grid gap-2">
+                          {group.matches.map((match) => (
+                            <ScheduleMatchCard key={match.id} match={match} teams={teamNames} />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ))
               ) : (
@@ -135,8 +141,15 @@ export default async function TournamentDetailsPage({
               <CardDescription>Матчі зі статусом Scheduled для швидкої підготовки.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {plannedMatches.length > 0 ? (
-                plannedMatches.map((match) => <PlannedMatchCard key={match.id} match={match} teams={teamNames} />)
+              {plannedMatchGroups.length > 0 ? (
+                plannedMatchGroups.map((group) => (
+                  <div className="space-y-2" key={group.stage}>
+                    <StageSectionHeader stage={group.stage} compact />
+                    {group.matches.map((match) => (
+                      <PlannedMatchCard key={match.id} match={match} teams={teamNames} />
+                    ))}
+                  </div>
+                ))
               ) : (
                 <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
                   Запланованих матчів поки немає.
@@ -165,9 +178,21 @@ function Info({ label, value, mono }: { label: string; value: string; mono?: boo
   );
 }
 
+function StageSectionHeader({ stage, compact = false }: { stage: string; compact?: boolean }) {
+  return (
+    <div className={`flex items-center justify-between gap-3 rounded-md border border-border bg-muted/40 ${compact ? "px-3 py-2" : "px-4 py-3"}`}>
+      <div>
+        <p className="text-sm font-semibold text-foreground">{getStageSectionLabel(stage)}</p>
+        {!compact ? <p className="mt-0.5 text-xs text-muted-foreground">{getStageSectionDescription(stage)}</p> : null}
+      </div>
+      <Badge variant="outline">{getStageBadgeLabel(stage)}</Badge>
+    </div>
+  );
+}
+
 function ScheduleMatchCard({ match, teams }: { match: Match; teams: ReadonlyMap<string, TournamentTeam["name"]> }) {
-  const homeTeam = getTeamName(teams, match.homeTournamentTeamId);
-  const awayTeam = getTeamName(teams, match.awayTournamentTeamId);
+  const homeTeam = getTeamName(teams, match.homeTournamentTeamId, match.homePlaceholder);
+  const awayTeam = getTeamName(teams, match.awayTournamentTeamId, match.awayPlaceholder);
 
   return (
     <article className="rounded-lg border border-border p-3">
@@ -203,8 +228,8 @@ function ScheduleMatchCard({ match, teams }: { match: Match; teams: ReadonlyMap<
 }
 
 function PlannedMatchCard({ match, teams }: { match: Match; teams: ReadonlyMap<string, TournamentTeam["name"]> }) {
-  const homeTeam = getTeamName(teams, match.homeTournamentTeamId);
-  const awayTeam = getTeamName(teams, match.awayTournamentTeamId);
+  const homeTeam = getTeamName(teams, match.homeTournamentTeamId, match.homePlaceholder);
+  const awayTeam = getTeamName(teams, match.awayTournamentTeamId, match.awayPlaceholder);
 
   return (
     <article className="rounded-lg border border-border p-3">
@@ -220,7 +245,11 @@ function PlannedMatchCard({ match, teams }: { match: Match; teams: ReadonlyMap<s
   );
 }
 
-function getTeamName(teams: ReadonlyMap<string, TournamentTeam["name"]>, teamId: string) {
+function getTeamName(teams: ReadonlyMap<string, TournamentTeam["name"]>, teamId: string | null, placeholder: string | null) {
+  if (!teamId) {
+    return placeholder ?? "Буде визначено";
+  }
+
   return teams.get(teamId) ?? `Команда ${shortId(teamId)}`;
 }
 
@@ -243,6 +272,111 @@ function getInitials(title: string) {
     .map((word) => word.at(0))
     .join("")
     .toUpperCase() || "VM";
+}
+
+function groupMatchesByStageAndDate(matches: Match[]) {
+  return groupMatchesByStage(matches).map((stageGroup) => ({
+    stage: stageGroup.stage,
+    dateGroups: groupMatchesByDate(stageGroup.matches),
+  }));
+}
+
+function groupMatchesByStage(matches: Match[]) {
+  const groups = new Map<string, Match[]>();
+
+  for (const match of sortMatchesByStage(matches)) {
+    groups.set(match.stage, [...(groups.get(match.stage) ?? []), match]);
+  }
+
+  return Array.from(groups, ([stage, groupMatches]) => ({
+    stage,
+    matches: groupMatches,
+  }));
+}
+
+function sortMatchesByStage(matches: Match[]) {
+  return matches
+    .slice()
+    .sort((first, second) => {
+      const stageDiff = getStageSortOrder(first.stage) - getStageSortOrder(second.stage);
+      if (stageDiff !== 0) {
+        return stageDiff;
+      }
+
+      const firstTime = first.scheduledAt ? new Date(first.scheduledAt).getTime() : Number.MAX_SAFE_INTEGER;
+      const secondTime = second.scheduledAt ? new Date(second.scheduledAt).getTime() : Number.MAX_SAFE_INTEGER;
+      if (firstTime !== secondTime) {
+        return firstTime - secondTime;
+      }
+
+      return (first.bracketPosition ?? 0) - (second.bracketPosition ?? 0);
+    });
+}
+
+function getStageSortOrder(stage: string) {
+  switch (stage) {
+    case "Group":
+      return 0;
+    case "RoundOf16":
+      return 1;
+    case "QuarterFinal":
+      return 2;
+    case "SemiFinal":
+      return 3;
+    case "ThirdPlace":
+      return 4;
+    case "Final":
+      return 5;
+    default:
+      return 99;
+  }
+}
+
+function getStageSectionLabel(stage: string) {
+  switch (stage) {
+    case "RoundOf16":
+      return "Плейоф: 1/8 фіналу";
+    case "QuarterFinal":
+      return "Плейоф: 1/4 фіналу";
+    case "SemiFinal":
+      return "Плейоф: півфінали";
+    case "ThirdPlace":
+      return "Матч за 3-4 місце";
+    case "Final":
+      return "Фінал";
+    default:
+      return "Груповий етап";
+  }
+}
+
+function getStageSectionDescription(stage: string) {
+  switch (stage) {
+    case "Group":
+      return "Матчі групового етапу турніру.";
+    case "ThirdPlace":
+      return "Окрема гра за третє місце.";
+    case "Final":
+      return "Головний матч турніру.";
+    default:
+      return "Ігри плейоф на вибування.";
+  }
+}
+
+function getStageBadgeLabel(stage: string) {
+  switch (stage) {
+    case "RoundOf16":
+      return "1/8";
+    case "QuarterFinal":
+      return "1/4";
+    case "SemiFinal":
+      return "1/2";
+    case "ThirdPlace":
+      return "3-4";
+    case "Final":
+      return "Фінал";
+    default:
+      return "Групи";
+  }
 }
 
 function groupMatchesByDate(matches: Match[]) {

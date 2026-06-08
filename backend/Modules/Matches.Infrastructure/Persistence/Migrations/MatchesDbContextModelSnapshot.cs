@@ -33,9 +33,18 @@ namespace Matches.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("away_sets_won");
 
-                    b.Property<Guid>("AwayTournamentTeamId")
+                    b.Property<Guid?>("AwayTournamentTeamId")
                         .HasColumnType("uuid")
                         .HasColumnName("away_tournament_team_id");
+
+                    b.Property<string>("AwayPlaceholder")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("away_placeholder");
+
+                    b.Property<int?>("BracketPosition")
+                        .HasColumnType("integer")
+                        .HasColumnName("bracket_position");
 
                     b.Property<string>("Court")
                         .HasMaxLength(120)
@@ -50,9 +59,18 @@ namespace Matches.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("home_sets_won");
 
-                    b.Property<Guid>("HomeTournamentTeamId")
+                    b.Property<string>("HomePlaceholder")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("home_placeholder");
+
+                    b.Property<Guid?>("HomeTournamentTeamId")
                         .HasColumnType("uuid")
                         .HasColumnName("home_tournament_team_id");
+
+                    b.Property<int?>("RoundNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("round_number");
 
                     b.Property<DateTimeOffset?>("ScheduledAt")
                         .HasColumnType("timestamp with time zone")
@@ -63,6 +81,12 @@ namespace Matches.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("status");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("stage");
 
                     b.Property<Guid>("TournamentId")
                         .HasColumnType("uuid")
