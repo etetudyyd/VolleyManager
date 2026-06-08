@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircleIcon, ArrowUpRight, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { AlertCircleIcon, ArrowUpRight, Pencil, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { z } from "zod";
 
 import { CreateTournamentRequest, TournamentListItem } from "@/entities/tournaments/types";
@@ -38,6 +38,8 @@ import { useTournamentsList } from "./model/use-tournaments-table";
 import { useCreateTournament } from "./model/use-create-tournament";
 import { useUpdateTournament } from "./model/use-update-tournament";
 import { useDeleteTournament } from "./model/use-delete-tournament";
+import { useSyncTournamentStatuses } from "./model/use-sync-tournament-statuses";
+import { useUpdateTournamentStatus } from "./model/use-update-tournament-status";
 
 type TournamentFieldName = "title" | "description" | "startsAt" | "endsAt" | "registrationDeadline" | "maxTeams" | "maxPlayersPerTeam" | "maxGroupsPerTeam" | "tournamentType" | "registrationFee";
 type TournamentFieldErrors = Partial<Record<TournamentFieldName, string>>;
@@ -46,6 +48,7 @@ const STATUS_OPTIONS = [
   { label: "Усі статуси", value: "all" },
   { label: "Чернетка", value: "Draft" },
   { label: "Реєстрація", value: "RegistrationOpen" },
+  { label: "Реєстрацію закрито", value: "RegistrationClosed" },
   { label: "Триває", value: "InProgress" },
   { label: "Завершено", value: "Completed" },
   { label: "Архів", value: "Archived" },
@@ -128,7 +131,6 @@ function FieldError({ message }: { message?: string }) {
 export function TournamentsTable() {
   const filters = useGetTournamentsFilter();
   const [form, setForm] = useState<CreateTournamentRequest>(EMPTY_FORM);
-  const [message, setMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<TournamentFieldErrors>({});
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingTournamentId, setEditingTournamentId] = useState<string | null>(null);
@@ -142,22 +144,15 @@ export function TournamentsTable() {
   const createMutation = useCreateTournament();
   const updateMutation = useUpdateTournament();
   const deleteMutation = useDeleteTournament();
+  const syncStatusesMutation = useSyncTournamentStatuses();
+  const updateStatusMutation = useUpdateTournamentStatus();
 
   const hasActiveFilters = Boolean(filters.search || filters.status);
-  const mutationError =
-    createMutation.error instanceof Error
-      ? createMutation.error.message
-      : updateMutation.error instanceof Error
-        ? updateMutation.error.message
-        : deleteMutation.error instanceof Error
-          ? deleteMutation.error.message
-          : null;
   const isCreateFormIncomplete = !form.title.trim() || !form.startsAt || !form.endsAt || !form.registrationDeadline || !form.tournamentType || form.maxTeams <= 0 || form.maxPlayersPerTeam <= 0 || form.maxGroupsPerTeam <= 0 || form.registrationFee < 0;
   const isEditing = Boolean(editingTournamentId);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage(null);
     setFieldErrors({});
 
     const parsed = createTournamentSchema.safeParse(form);
@@ -173,9 +168,8 @@ export function TournamentsTable() {
       updateMutation.updateTournament(
         { id: editingTournamentId, payload },
         {
-          onSuccess: (updated) => {
+          onSuccess: () => {
             closeForm();
-            setMessage(`Турнір оновлено: ${updated.slug}`);
           },
         },
       );
@@ -183,9 +177,8 @@ export function TournamentsTable() {
     }
 
     createMutation.createTournament(payload, {
-      onSuccess: (created) => {
+      onSuccess: () => {
         closeForm();
-        setMessage(`Турнір створено: ${created.slug}`);
       },
     });
   }
@@ -198,7 +191,6 @@ export function TournamentsTable() {
   }
 
   async function openEditForm(tournament: TournamentListItem) {
-    setMessage(null);
     setFieldErrors({});
     const details = await tournamentsApi.getTournamentDetails(tournament.slug);
     setEditingTournamentId(details.id);
@@ -246,10 +238,16 @@ export function TournamentsTable() {
             </select>
           </div>
           {canCreateTournament ? (
-            <Button onClick={openCreateForm} type="button">
-              <Plus aria-hidden />
-              Новий турнір
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => syncStatusesMutation.syncTournamentStatuses()} type="button" variant="outline">
+                <RefreshCw aria-hidden />
+                Синхронізувати
+              </Button>
+              <Button onClick={openCreateForm} type="button">
+                <Plus aria-hidden />
+                Новий турнір
+              </Button>
+            </div>
           ) : null}
         </div>
         {hasActiveFilters ? (
@@ -275,8 +273,6 @@ export function TournamentsTable() {
             ) : null}
           </div>
         ) : null}
-        {message ? <p className="text-sm text-success">{message}</p> : null}
-        {mutationError ? <p className="text-sm text-danger">{mutationError}</p> : null}
       </div>
 
       <Sheet open={isCreateOpen} onOpenChange={(open) => (open ? setIsCreateOpen(true) : closeForm())}>
@@ -330,7 +326,6 @@ export function TournamentsTable() {
 
           deleteMutation.deleteTournament(deleteTarget.id, {
             onSuccess: () => {
-              setMessage("Турнір видалено.");
               setDeleteTarget(null);
             },
           });
@@ -391,7 +386,22 @@ export function TournamentsTable() {
                     </div>
                   </TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">{tournament.slug}</TableCell>
-                  <TableCell><StatusBadge status={tournament.status} /></TableCell>
+                  <TableCell>
+                    {canCreateTournament ? (
+                      <select
+                        className="focus-ring h-8 rounded-4xl border border-input bg-input/30 px-2 text-xs"
+                        disabled={updateStatusMutation.isPending}
+                        onChange={(event) => updateStatusMutation.updateTournamentStatus({ tournamentId: tournament.id, status: event.target.value })}
+                        value={tournament.status}
+                      >
+                        {STATUS_OPTIONS.filter((option) => option.value !== "all").map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <StatusBadge status={tournament.status} />
+                    )}
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{formatDate(tournament.startsAt)} - {formatDate(tournament.endsAt)}</TableCell>
                   <TableCell className="text-right">{tournament.maxTeams}</TableCell>
                   <TableCell className="text-right">

@@ -19,7 +19,9 @@ public sealed record GenerateMatchesCommand(
     DateTimeOffset StartAt,
     int GroupsCount,
     int? MatchDurationMinutes,
-    string? Court) : ICommand;
+    string? Court,
+    bool IncludePlayoffTemplates,
+    int? PlayoffTeamsCount) : ICommand;
 
 public static class GenerateMatchesCommandMapper
 {
@@ -30,7 +32,9 @@ public static class GenerateMatchesCommandMapper
             request.StartAt,
             request.GroupsCount,
             request.MatchDurationMinutes,
-            request.Court);
+            request.Court,
+            request.IncludePlayoffTemplates,
+            request.PlayoffTeamsCount);
     }
 }
 
@@ -213,8 +217,137 @@ public sealed class GenerateMatchesHandler
             }
         }
 
+        if (command.IncludePlayoffTemplates)
+        {
+            Result<List<Match>, Error> playoffResult = GeneratePlayoffTemplates(command, teamIds.Count, scheduledAt, matchDuration);
+            if (playoffResult.IsFailure)
+            {
+                return playoffResult.Error;
+            }
+
+            matches.AddRange(playoffResult.Value);
+        }
+
         return matches;
     }
+
+    private Result<List<Match>, Error> GeneratePlayoffTemplates(
+        GenerateMatchesCommand command,
+        int teamsCount,
+        DateTimeOffset startAt,
+        TimeSpan matchDuration)
+    {
+        int playoffTeamsCount = command.PlayoffTeamsCount ?? GetDefaultPlayoffTeamsCount(teamsCount);
+        if (playoffTeamsCount < 2)
+        {
+            return new List<Match>();
+        }
+
+        if (!IsPowerOfTwo(playoffTeamsCount))
+        {
+            return Error.Validation(
+                "matches.generate.playoffTeams.invalid",
+                "Playoff teams count must be a power of two.",
+                "playoffTeamsCount");
+        }
+
+        DateTimeOffset scheduledAt = startAt;
+        List<Match> matches = [];
+        int roundNumber = 1;
+        int gamesInRound = playoffTeamsCount / 2;
+        MatchStage stage = GetStage(playoffTeamsCount);
+
+        while (gamesInRound >= 1)
+        {
+            for (int index = 1; index <= gamesInRound; index++)
+            {
+                Result<Match, Error> templateResult = Match.CreateTemplate(
+                    command.TournamentId,
+                    stage,
+                    roundNumber,
+                    index,
+                    scheduledAt,
+                    command.Court,
+                    GetHomePlaceholder(stage, index, playoffTeamsCount),
+                    GetAwayPlaceholder(stage, index, playoffTeamsCount),
+                    _timeProvider);
+
+                if (templateResult.IsFailure)
+                {
+                    return templateResult.Error;
+                }
+
+                matches.Add(templateResult.Value);
+                scheduledAt = scheduledAt.Add(matchDuration);
+            }
+
+            if (stage is MatchStage.SemiFinal)
+            {
+                Result<Match, Error> thirdPlaceResult = Match.CreateTemplate(
+                    command.TournamentId,
+                    MatchStage.ThirdPlace,
+                    roundNumber + 1,
+                    1,
+                    scheduledAt,
+                    command.Court,
+                    "Loser SemiFinal 1",
+                    "Loser SemiFinal 2",
+                    _timeProvider);
+
+                if (thirdPlaceResult.IsFailure)
+                {
+                    return thirdPlaceResult.Error;
+                }
+
+                matches.Add(thirdPlaceResult.Value);
+                scheduledAt = scheduledAt.Add(matchDuration);
+            }
+
+            if (gamesInRound == 1)
+            {
+                break;
+            }
+
+            gamesInRound /= 2;
+            roundNumber++;
+            stage = GetStage(gamesInRound * 2);
+        }
+
+        return matches;
+    }
+
+    private static int GetDefaultPlayoffTeamsCount(int teamsCount)
+    {
+        int value = 1;
+        while (value * 2 <= teamsCount && value < 16)
+        {
+            value *= 2;
+        }
+
+        return value >= 4 ? value : 2;
+    }
+
+    private static bool IsPowerOfTwo(int value) =>
+        value > 0 && (value & (value - 1)) == 0;
+
+    private static MatchStage GetStage(int teamsInRound) =>
+        teamsInRound switch
+        {
+            >= 16 => MatchStage.RoundOf16,
+            8 => MatchStage.QuarterFinal,
+            4 => MatchStage.SemiFinal,
+            _ => MatchStage.Final,
+        };
+
+    private static string GetHomePlaceholder(MatchStage stage, int position, int playoffTeamsCount) =>
+        stage is MatchStage.Final
+            ? "Winner SemiFinal 1"
+            : $"Seed {position}";
+
+    private static string GetAwayPlaceholder(MatchStage stage, int position, int playoffTeamsCount) =>
+        stage is MatchStage.Final
+            ? "Winner SemiFinal 2"
+            : $"Seed {playoffTeamsCount + 1 - position}";
 
     private static void RotateTeams(List<Guid?> teams)
     {
@@ -236,6 +369,11 @@ public sealed class GenerateMatchesHandler
             match.AwayTournamentTeamId,
             match.ScheduledAt,
             match.Court,
+            match.Stage.ToString(),
+            match.RoundNumber,
+            match.BracketPosition,
+            match.HomePlaceholder,
+            match.AwayPlaceholder,
             match.Status.ToString(),
             match.HomeSetsWon,
             match.AwaySetsWon,
@@ -271,5 +409,13 @@ public sealed class GenerateMatchesCommandValidator : AbstractValidator<Generate
                 "matches.generate.duration.invalid",
                 $"Match duration must be between {MIN_MATCH_DURATION_MINUTES} and {MAX_MATCH_DURATION_MINUTES} minutes.",
                 "matchDurationMinutes"));
+
+        RuleFor(command => command.PlayoffTeamsCount)
+            .GreaterThanOrEqualTo(2)
+            .When(command => command.PlayoffTeamsCount is not null)
+            .WithError(Error.Validation(
+                "matches.generate.playoffTeams.invalid",
+                "Playoff teams count must be at least two.",
+                "playoffTeamsCount"));
     }
 }

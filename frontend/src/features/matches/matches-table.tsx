@@ -1,16 +1,17 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, Plus, Save } from "lucide-react";
+import { Fragment, FormEvent, useMemo, useState } from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { CalendarPlus, Pencil, Plus, RefreshCw, RotateCw, Save, Trash2 } from "lucide-react";
 
-import { CreateMatchPayload, GenerateMatchesPayload, matchesQueryOptions } from "@/entities/matches/api";
+import { CreateMatchPayload, GenerateMatchesPayload } from "@/entities/matches/api";
 import { Match } from "@/entities/matches/types";
 import { teamsApi } from "@/entities/teams/api";
 import { TournamentTeam } from "@/entities/teams/types";
 import { getCurrentUser } from "@/entities/auth/api";
 import { isAdmin } from "@/entities/auth/roles";
 import { Button } from "@/shared/components/ui/button";
+import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { Input } from "@/shared/components/ui/input";
 import {
@@ -37,6 +38,11 @@ import { useMatchesTable } from "./model/use-matches-table";
 import { useCreateMatch } from "./model/use-create-match";
 import { useGenerateMatches } from "./model/use-generate-matches";
 import { useUpdateMatchScore } from "./model/use-update-match-score";
+import { useRotateGames } from "./model/use-rotate-games";
+import { useSyncMatchStatuses } from "./model/use-sync-match-statuses";
+import { useUpdateMatchStatus } from "./model/use-update-match-status";
+import { useUpdateMatch } from "./model/use-update-match";
+import { useDeleteMatch } from "./model/use-delete-match";
 
 const STATUS_OPTIONS = [
   { label: "Усі статуси", value: "" },
@@ -67,25 +73,33 @@ const EMPTY_GENERATE_FORM: GenerateMatchesPayload = {
   groupsCount: 1,
   matchDurationMinutes: 50,
   court: "Школа №232",
+  includePlayoffTemplates: true,
+  playoffTeamsCount: null,
 };
 
+const EMPTY_ROTATE_FORM = { firstMatchId: "", secondMatchId: "" };
+
 export function MatchesTable() {
-  const queryClient = useQueryClient();
   const [status, setStatus] = useState("");
+  const [selectedTournamentIds, setSelectedTournamentIds] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState("scheduledAt");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [form, setForm] = useState<CreateMatchPayload>(EMPTY_FORM);
+  const [editingMatch, setEditingMatch] = useState<Match | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Match | null>(null);
   const [generateForm, setGenerateForm] = useState<GenerateMatchesPayload>(EMPTY_GENERATE_FORM);
   const [scoreMatch, setScoreMatch] = useState<Match | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isGenerateOpen, setIsGenerateOpen] = useState(false);
+  const [isRotateOpen, setIsRotateOpen] = useState(false);
+  const [rotateForm, setRotateForm] = useState(EMPTY_ROTATE_FORM);
   const [isScoreOpen, setIsScoreOpen] = useState(false);
   const [setsText, setSetsText] = useState("1:25:20\n2:25:18\n3:25:22");
-  const [message, setMessage] = useState<string | null>(null);
 
   const { matches, totalItems, isPending, isError, error, cursorRef, isFetchingNextPage } =
     useMatchesTable({
       status: status || undefined,
+      tournamentIds: selectedTournamentIds.length > 0 ? selectedTournamentIds : undefined,
       pageSize: 20,
       sortBy,
       sortDirection,
@@ -107,22 +121,20 @@ export function MatchesTable() {
     () => new Map(teamQueries.flatMap((query) => query.data?.items ?? []).map((team) => [team.id, team.name])),
     [teamQueries],
   );
-
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: [matchesQueryOptions.baseKey] });
+  const sectionedMatches = useMemo(() => sortMatchesByStage(matches), [matches]);
 
   const createMutation = useCreateMatch();
   const generateMutation = useGenerateMatches();
   const scoreMutation = useUpdateMatchScore();
+  const rotateMutation = useRotateGames();
+  const syncStatusesMutation = useSyncMatchStatuses();
+  const updateStatusMutation = useUpdateMatchStatus();
+  const updateMatchMutation = useUpdateMatch();
+  const deleteMatchMutation = useDeleteMatch();
 
-  const mutationError =
-    createMutation.error instanceof Error
-      ? createMutation.error.message
-      : generateMutation.error instanceof Error
-        ? generateMutation.error.message
-        : scoreMutation.error instanceof Error
-          ? scoreMutation.error.message
-          : null;
-  const isCreateFormIncomplete = !form.tournamentId.trim() || !form.homeTournamentTeamId.trim() || !form.awayTournamentTeamId.trim();
+  const isEditingMatch = Boolean(editingMatch);
+  const isCreateFormIncomplete = !form.tournamentId.trim()
+    || (!isEditingMatch && (!form.homeTournamentTeamId.trim() || !form.awayTournamentTeamId.trim()));
   const isGenerateFormIncomplete = !generateForm.tournamentId.trim()
     || !generateForm.startAt.trim()
     || generateForm.groupsCount <= 0
@@ -130,10 +142,31 @@ export function MatchesTable() {
       && generateForm.matchDurationMinutes !== undefined
       && generateForm.matchDurationMinutes <= 0);
   const isScoreFormIncomplete = !scoreMatch || !setsText.trim();
+  const isRotateFormIncomplete = !rotateForm.firstMatchId || !rotateForm.secondMatchId || rotateForm.firstMatchId === rotateForm.secondMatchId;
 
   function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage(null);
+
+    if (editingMatch) {
+      updateMatchMutation.updateMatch(
+        {
+          matchId: editingMatch.id,
+          payload: {
+            homeTournamentTeamId: form.homeTournamentTeamId.trim() || null,
+            awayTournamentTeamId: form.awayTournamentTeamId.trim() || null,
+            scheduledAt: form.scheduledAt ? new Date(form.scheduledAt).toISOString() : null,
+            court: form.court?.trim() || null,
+          },
+        },
+        {
+          onSuccess: () => {
+            closeMatchForm();
+          },
+        },
+      );
+      return;
+    }
+
     createMutation.createMatch(
       {
         tournamentId: form.tournamentId.trim(),
@@ -144,10 +177,7 @@ export function MatchesTable() {
       },
       {
         onSuccess: async () => {
-          setForm(EMPTY_FORM);
-          setIsCreateOpen(false);
-          setMessage("Матч створено.");
-          await invalidate();
+          closeMatchForm();
         },
       },
     );
@@ -155,8 +185,6 @@ export function MatchesTable() {
 
   function onGenerate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage(null);
-
     generateMutation.generateMatches(
       {
         tournamentId: generateForm.tournamentId.trim(),
@@ -164,13 +192,13 @@ export function MatchesTable() {
         groupsCount: generateForm.groupsCount,
         matchDurationMinutes: generateForm.matchDurationMinutes,
         court: generateForm.court?.trim() || null,
+        includePlayoffTemplates: generateForm.includePlayoffTemplates,
+        playoffTeamsCount: generateForm.playoffTeamsCount,
       },
       {
-        onSuccess: async (matches) => {
+        onSuccess: async () => {
           setGenerateForm(EMPTY_GENERATE_FORM);
           setIsGenerateOpen(false);
-          setMessage(`Згенеровано матчів: ${matches.length}.`);
-          await invalidate();
         },
       },
     );
@@ -178,7 +206,6 @@ export function MatchesTable() {
 
   function onScore(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage(null);
     if (!scoreMatch) {
       return;
     }
@@ -189,8 +216,6 @@ export function MatchesTable() {
         onSuccess: async () => {
           setScoreMatch(null);
           setIsScoreOpen(false);
-          setMessage("Рахунок оновлено.");
-          await invalidate();
         },
       },
     );
@@ -201,11 +226,55 @@ export function MatchesTable() {
     setIsScoreOpen(true);
   }
 
+  function openCreateForm() {
+    setEditingMatch(null);
+    setForm(EMPTY_FORM);
+    setIsCreateOpen(true);
+  }
+
+  function openEditForm(match: Match) {
+    setEditingMatch(match);
+    setForm({
+      tournamentId: match.tournamentId,
+      homeTournamentTeamId: match.homeTournamentTeamId ?? "",
+      awayTournamentTeamId: match.awayTournamentTeamId ?? "",
+      scheduledAt: toDateTimeLocal(match.scheduledAt),
+      court: match.court ?? "",
+    });
+    setIsCreateOpen(true);
+  }
+
+  function closeMatchForm() {
+    setForm(EMPTY_FORM);
+    setEditingMatch(null);
+    setIsCreateOpen(false);
+  }
+
+  function onRotate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    rotateMutation.rotateGames(
+      {
+        firstMatchId: rotateForm.firstMatchId,
+        secondMatchId: rotateForm.secondMatchId,
+      },
+      {
+        onSuccess: () => {
+          setRotateForm(EMPTY_ROTATE_FORM);
+          setIsRotateOpen(false);
+        },
+      },
+    );
+  }
+
   return (
     <TableShell title="Матчі" description="Календар матчів, створення і швидке внесення рахунку по сетах.">
       <div className="grid gap-3 border-b border-border bg-card px-4 py-4 md:px-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="grid gap-3 md:grid-cols-[160px_160px_140px]">
+          <div className="grid gap-3 md:grid-cols-[minmax(240px,1fr)_160px_160px_140px]">
+            <TournamentItemSelector
+              selectedItemsIds={selectedTournamentIds}
+              onTournamentChange={setSelectedTournamentIds}
+            />
             <select className="focus-ring h-9 rounded-4xl border border-input bg-input/30 px-3 text-sm" onChange={(event) => setStatus(event.target.value)} value={status}>
               {STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
@@ -219,22 +288,28 @@ export function MatchesTable() {
           </div>
           {canManageMatches ? (
             <div className="flex flex-wrap gap-2">
+              <Button onClick={() => syncStatusesMutation.syncMatchStatuses()} type="button" variant="outline">
+                <RefreshCw aria-hidden />
+                Синхронізувати
+              </Button>
+              <Button onClick={() => setIsRotateOpen(true)} type="button" variant="outline">
+                <RotateCw aria-hidden />
+                Поміняти ігри
+              </Button>
               <Button onClick={() => setIsGenerateOpen(true)} type="button" variant="secondary">
                 <CalendarPlus aria-hidden />
                 Згенерувати
               </Button>
-              <Button onClick={() => setIsCreateOpen(true)} type="button">
+              <Button onClick={openCreateForm} type="button">
                 <Plus aria-hidden />
                 Новий матч
               </Button>
             </div>
           ) : null}
         </div>
-        {message ? <p className="text-sm text-success">{message}</p> : null}
-        {mutationError ? <p className="text-sm text-danger">{mutationError}</p> : null}
       </div>
 
-      <Sheet open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+      <Sheet open={isCreateOpen} onOpenChange={(open) => (open ? setIsCreateOpen(true) : closeMatchForm())}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           <SheetHeader>
             <SheetTitle>Новий матч</SheetTitle>
@@ -276,13 +351,36 @@ export function MatchesTable() {
               <Input onChange={(event) => setForm((value) => ({ ...value, scheduledAt: event.target.value || null }))} type="datetime-local" value={form.scheduledAt ?? ""} />
               <Input onChange={(event) => setForm((value) => ({ ...value, court: event.target.value || null }))} placeholder="Локація" value={form.court ?? ""} />
             </div>
-            <Button disabled={createMutation.isPending || isCreateFormIncomplete} type="submit">
+            <Button disabled={createMutation.isPending || updateMatchMutation.isPending || isCreateFormIncomplete} type="submit">
               <Plus aria-hidden />
               Створити матч
             </Button>
           </form>
         </SheetContent>
       </Sheet>
+
+      <ConfirmDialog
+        description={deleteTarget ? `Матч ${formatMatchOption(deleteTarget, teamNames)} буде видалено. Цю дію не можна скасувати.` : ""}
+        isPending={deleteMatchMutation.isPending}
+        onConfirm={() => {
+          if (!deleteTarget) {
+            return;
+          }
+
+          deleteMatchMutation.deleteMatch(deleteTarget.id, {
+            onSuccess: () => {
+              setDeleteTarget(null);
+            },
+          });
+        }}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null);
+          }
+        }}
+        open={Boolean(deleteTarget)}
+        title="Видалити матч?"
+      />
 
       <Sheet open={isGenerateOpen} onOpenChange={setIsGenerateOpen}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
@@ -333,9 +431,70 @@ export function MatchesTable() {
               placeholder="Локація"
               value={generateForm.court ?? ""}
             />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                checked={Boolean(generateForm.includePlayoffTemplates)}
+                onChange={(event) =>
+                  setGenerateForm((value) => ({ ...value, includePlayoffTemplates: event.target.checked }))
+                }
+                type="checkbox"
+              />
+              Створити шаблони плейоф і фіналів
+            </label>
+            <Input
+              min={2}
+              onChange={(event) =>
+                setGenerateForm((value) => ({
+                  ...value,
+                  playoffTeamsCount: event.target.value ? Number(event.target.value) : null,
+                }))
+              }
+              placeholder="Команд у плейоф, напр. 8"
+              type="number"
+              value={generateForm.playoffTeamsCount ?? ""}
+            />
             <Button disabled={generateMutation.isPending || isGenerateFormIncomplete} type="submit" variant="secondary">
               <CalendarPlus aria-hidden />
               Згенерувати розклад
+            </Button>
+          </form>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={isRotateOpen} onOpenChange={setIsRotateOpen}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+          <SheetHeader>
+            <SheetTitle>Поміняти ігри місцями</SheetTitle>
+            <SheetDescription>Дата та майданчик першої гри будуть поміняні з датою та майданчиком другої.</SheetDescription>
+          </SheetHeader>
+          <form className="grid gap-3 px-6 pb-6" onSubmit={onRotate}>
+            <select
+              className="focus-ring h-9 rounded-4xl border border-input bg-input/30 px-3 text-sm"
+              onChange={(event) => setRotateForm((value) => ({ ...value, firstMatchId: event.target.value }))}
+              value={rotateForm.firstMatchId}
+            >
+              <option value="">Перша гра</option>
+              {matches.map((match) => (
+                <option key={match.id} value={match.id}>
+                  {formatMatchOption(match, teamNames)}
+                </option>
+              ))}
+            </select>
+            <select
+              className="focus-ring h-9 rounded-4xl border border-input bg-input/30 px-3 text-sm"
+              onChange={(event) => setRotateForm((value) => ({ ...value, secondMatchId: event.target.value }))}
+              value={rotateForm.secondMatchId}
+            >
+              <option value="">Друга гра</option>
+              {matches.map((match) => (
+                <option key={match.id} value={match.id} disabled={match.id === rotateForm.firstMatchId}>
+                  {formatMatchOption(match, teamNames)}
+                </option>
+              ))}
+            </select>
+            <Button disabled={rotateMutation.isPending || isRotateFormIncomplete} type="submit" variant="secondary">
+              <RotateCw aria-hidden />
+              Поміняти місцями
             </Button>
           </form>
         </SheetContent>
@@ -383,28 +542,66 @@ export function MatchesTable() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {matches.map((match) => (
-                <TableRow key={match.id}>
+              {sectionedMatches.map((match, index) => (
+                <Fragment key={match.id}>
+                  {shouldShowStageHeader(sectionedMatches, match, index) ? (
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableCell colSpan={canManageMatches ? 8 : 7}>
+                        <div className="flex items-center justify-between gap-3 py-1">
+                          <span className="text-sm font-semibold text-foreground">{getStageSectionLabel(match.stage)}</span>
+                          <span className="text-xs text-muted-foreground">{getStageSectionDescription(match.stage)}</span>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : null}
+                  <TableRow>
                   <TableCell className="text-muted-foreground">{formatDateTime(match.scheduledAt)}</TableCell>
                   <TableCell>
                     <div className="max-w-72 space-y-1 text-sm font-medium">
-                      <p className="break-words">{getTeamName(teamNames, match.homeTournamentTeamId)}</p>
-                      <p className="break-words text-muted-foreground">{getTeamName(teamNames, match.awayTournamentTeamId)}</p>
+                      <p className="break-words">{getTeamName(teamNames, match.homeTournamentTeamId, match.homePlaceholder)}</p>
+                      <p className="break-words text-muted-foreground">{getTeamName(teamNames, match.awayTournamentTeamId, match.awayPlaceholder)}</p>
+                      <p className="text-xs text-muted-foreground">{formatStage(match)}</p>
                     </div>
                   </TableCell>
                   <TableCell>{match.court ?? "Не вказано"}</TableCell>
-                  <TableCell><StatusBadge status={match.status} /></TableCell>
+                  <TableCell>
+                    {canManageMatches ? (
+                      <select
+                        className="focus-ring h-8 rounded-4xl border border-input bg-input/30 px-2 text-xs"
+                        disabled={updateStatusMutation.isPending}
+                        onChange={(event) => updateStatusMutation.updateMatchStatus({ matchId: match.id, status: event.target.value })}
+                        value={match.status}
+                      >
+                        {STATUS_OPTIONS.filter((option) => option.value).map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <StatusBadge status={match.status} />
+                    )}
+                  </TableCell>
                   <TableCell className="text-right font-semibold">{match.homeSetsWon}:{match.awaySetsWon}</TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">{formatSetScores(match)}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {match.winnerTournamentTeamId ? getTeamName(teamNames, match.winnerTournamentTeamId) : "Ще немає"}
+                    {match.winnerTournamentTeamId ? getTeamName(teamNames, match.winnerTournamentTeamId, null) : "Ще немає"}
                   </TableCell>
                   {canManageMatches ? (
                     <TableCell className="text-right">
+                      <div className="flex justify-end gap-2">
                       <Button onClick={() => openScore(match)} size="sm" variant="outline">Рахунок</Button>
+                        <Button onClick={() => openEditForm(match)} size="icon-sm" type="button" variant="outline">
+                          <Pencil aria-hidden />
+                          <span className="sr-only">Редагувати</span>
+                        </Button>
+                        <Button onClick={() => setDeleteTarget(match)} size="icon-sm" type="button" variant="destructive">
+                          <Trash2 aria-hidden />
+                          <span className="sr-only">Видалити</span>
+                        </Button>
+                      </div>
                     </TableCell>
                   ) : null}
-                </TableRow>
+                  </TableRow>
+                </Fragment>
               ))}
             </TableBody>
           </Table>
@@ -452,6 +649,130 @@ function formatSetScores(match: Match) {
     .join(", ");
 }
 
-function getTeamName(teams: ReadonlyMap<string, TournamentTeam["name"]>, teamId: string) {
+function sortMatchesByStage(matches: Match[]) {
+  return matches
+    .slice()
+    .sort((first, second) => {
+      const stageDiff = getStageSortOrder(first.stage) - getStageSortOrder(second.stage);
+      if (stageDiff !== 0) {
+        return stageDiff;
+      }
+
+      const firstTime = first.scheduledAt ? new Date(first.scheduledAt).getTime() : Number.MAX_SAFE_INTEGER;
+      const secondTime = second.scheduledAt ? new Date(second.scheduledAt).getTime() : Number.MAX_SAFE_INTEGER;
+      if (firstTime !== secondTime) {
+        return firstTime - secondTime;
+      }
+
+      return (first.bracketPosition ?? 0) - (second.bracketPosition ?? 0);
+    });
+}
+
+function shouldShowStageHeader(matches: Match[], match: Match, index: number) {
+  return index === 0 || matches[index - 1]?.stage !== match.stage;
+}
+
+function getStageSortOrder(stage: string) {
+  switch (stage) {
+    case "Group":
+      return 0;
+    case "RoundOf16":
+      return 1;
+    case "QuarterFinal":
+      return 2;
+    case "SemiFinal":
+      return 3;
+    case "ThirdPlace":
+      return 4;
+    case "Final":
+      return 5;
+    default:
+      return 99;
+  }
+}
+
+function getStageSectionLabel(stage: string) {
+  switch (stage) {
+    case "RoundOf16":
+      return "Плейоф: 1/8 фіналу";
+    case "QuarterFinal":
+      return "Плейоф: 1/4 фіналу";
+    case "SemiFinal":
+      return "Плейоф: півфінали";
+    case "ThirdPlace":
+      return "Матч за 3-4 місце";
+    case "Final":
+      return "Фінал";
+    default:
+      return "Груповий етап";
+  }
+}
+
+function getStageSectionDescription(stage: string) {
+  switch (stage) {
+    case "Group":
+      return "Матчі в групах";
+    case "Final":
+      return "Головний матч турніру";
+    case "ThirdPlace":
+      return "Окрема гра за бронзу";
+    default:
+      return "Ігри на вибування";
+  }
+}
+
+function getTeamName(teams: ReadonlyMap<string, TournamentTeam["name"]>, teamId: string | null, placeholder: string | null) {
+  if (!teamId) {
+    return placeholder ?? "Буде визначено";
+  }
+
   return teams.get(teamId) ?? `Команда ${shortId(teamId)}`;
+}
+
+function formatStage(match: Match) {
+  const parts = [getStageLabel(match.stage)];
+  if (match.roundNumber) {
+    parts.push(`раунд ${match.roundNumber}`);
+  }
+
+  if (match.bracketPosition) {
+    parts.push(`#${match.bracketPosition}`);
+  }
+
+  return parts.join(" · ");
+}
+
+function getStageLabel(stage: string) {
+  switch (stage) {
+    case "RoundOf16":
+      return "1/8";
+    case "QuarterFinal":
+      return "1/4";
+    case "SemiFinal":
+      return "1/2";
+    case "Final":
+      return "Фінал";
+    case "ThirdPlace":
+      return "Матч за 3 місце";
+    default:
+      return "Група";
+  }
+}
+
+function toDateTimeLocal(value: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  const offsetMs = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
+}
+
+function formatMatchOption(match: Match, teams: ReadonlyMap<string, TournamentTeam["name"]>) {
+  return `${formatDateTime(match.scheduledAt)} · ${getTeamName(teams, match.homeTournamentTeamId, match.homePlaceholder)} vs ${getTeamName(teams, match.awayTournamentTeamId, match.awayPlaceholder)}`;
 }

@@ -49,7 +49,6 @@ export function TournamentRegistrationPanel({
   const [teamName, setTeamName] = useState("");
   const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
   const [teamToDelete, setTeamToDelete] = useState<TournamentTeamRoster | null>(null);
   const [playerToRemove, setPlayerToRemove] = useState<{
     firstName: string;
@@ -99,13 +98,11 @@ export function TournamentRegistrationPanel({
 
   function onRegisterTeam(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage(null);
     createTeamMutation.createTeam(
       { tournamentId, name: teamName.trim(), captainPlayerId: null },
       {
         onSuccess: async () => {
           setTeamName("");
-          setMessage("Команду зареєстровано.");
           await invalidateTeams();
         },
       },
@@ -123,7 +120,6 @@ export function TournamentRegistrationPanel({
         onSuccess: async () => {
           setEditingTeamId(null);
           setEditingName("");
-          setMessage("Команду оновлено.");
           await invalidateTeams();
         },
       },
@@ -142,21 +138,6 @@ export function TournamentRegistrationPanel({
   function canManageTeam(team: TournamentTeamRoster) {
     return admin || isCaptain(team);
   }
-
-  const actionError =
-    createTeamMutation.error instanceof Error
-      ? createTeamMutation.error.message
-      : requestMutation.error instanceof Error
-        ? requestMutation.error.message
-        : updateTeamMutation.error instanceof Error
-          ? updateTeamMutation.error.message
-          : paymentMutation.error instanceof Error
-            ? paymentMutation.error.message
-            : removePlayerMutation.error instanceof Error
-              ? removePlayerMutation.error.message
-              : deleteTeamMutation.error instanceof Error
-                ? deleteTeamMutation.error.message
-                : null;
 
   return (
     <Card>
@@ -201,9 +182,6 @@ export function TournamentRegistrationPanel({
             Щоб реєструвати команду або подавати заявку, спочатку заповніть профіль гравця.
           </p>
         ) : null}
-
-        {message ? <p className="text-sm text-success">{message}</p> : null}
-        {actionError ? <p className="text-sm text-danger">{actionError}</p> : null}
 
         {rostersQuery.isLoading ? <p className="text-sm text-muted-foreground">Завантаження команд...</p> : null}
         {!rostersQuery.isLoading && rosters.length === 0 ? (
@@ -252,7 +230,6 @@ export function TournamentRegistrationPanel({
                       disabled={requestMutation.isPending}
                       onClick={() => requestMutation.requestToJoinTeam(team.teamId, {
                         onSuccess: async () => {
-                          setMessage("Запит на вступ відправлено капітану.");
                           await invalidateTeams();
                         },
                       })}

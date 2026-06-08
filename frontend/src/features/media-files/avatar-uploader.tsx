@@ -6,6 +6,7 @@ import { Camera, Trash2, Upload } from "lucide-react";
 
 import { getAvatar } from "@/entities/media-files/api";
 import type { AvatarOwnerType } from "@/entities/media-files/types";
+import { getUserFacingErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/ui/button";
 import { ConfirmDialog } from "@/shared/components/ui/confirm-dialog";
 import { cn } from "@/shared/lib/utils";
@@ -34,7 +35,6 @@ export function AvatarUploader({
 }: AvatarUploaderProps) {
   const inputId = useId();
   const queryKey = useMemo(() => ["media-files", "avatar", ownerType, ownerId], [ownerId, ownerType]);
-  const [message, setMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
@@ -57,7 +57,6 @@ export function AvatarUploader({
       return;
     }
 
-    setMessage(null);
     setErrorMessage(null);
 
     if (!ACCEPTED_AVATAR_TYPES.includes(file.type)) {
@@ -72,12 +71,10 @@ export function AvatarUploader({
 
     uploadMutation.uploadAvatar(file, {
       onSuccess: () => {
-        setMessage("Аватар оновлено.");
         setErrorMessage(null);
       },
       onError: (error) => {
-        setMessage(null);
-        setErrorMessage(error instanceof Error ? error.message : "Не вдалося завантажити аватар.");
+        setErrorMessage(getUserFacingErrorMessage(error, "Не вдалося завантажити аватар."));
       },
     });
   }
@@ -103,7 +100,6 @@ export function AvatarUploader({
           {avatarQuery.isLoading ? (
             <p className="mt-2 text-sm text-muted-foreground">Завантаження аватара...</p>
           ) : null}
-          {message ? <p className="mt-2 text-sm text-success">{message}</p> : null}
           {errorMessage ? <p className="mt-2 text-sm text-danger">{errorMessage}</p> : null}
         </div>
         {!readOnly ? (
@@ -137,13 +133,11 @@ export function AvatarUploader({
               onConfirm={() =>
                 deleteMutation.deleteAvatar(undefined, {
                   onSuccess: () => {
-                    setMessage("Аватар видалено.");
                     setErrorMessage(null);
                     setDeleteDialogOpen(false);
                   },
                   onError: (error) => {
-                    setMessage(null);
-                    setErrorMessage(error instanceof Error ? error.message : "Не вдалося видалити аватар.");
+                    setErrorMessage(getUserFacingErrorMessage(error, "Не вдалося видалити аватар."));
                   },
                 })
               }

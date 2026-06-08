@@ -155,7 +155,7 @@ export default function ProfilePage() {
         <CardContent>
           <form className="grid gap-3" onSubmit={onPlayerSubmit}>
             {!birthDateLocked || !genderLocked ? (
-              <div className="rounded-md border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+              <div className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
                 Дату народження та стать потрібно вказати коректно. Після збереження ці дані неможливо буде змінити.
               </div>
             ) : (

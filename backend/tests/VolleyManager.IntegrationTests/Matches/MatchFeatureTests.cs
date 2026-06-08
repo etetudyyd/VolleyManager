@@ -59,6 +59,35 @@ public sealed class MatchFeatureTests : VolleyManagerBaseTests
     }
 
     [Fact]
+    public async Task GetMatches_WithTournamentIdsFilter_ReturnsSelectedTournamentMatches()
+    {
+        await AuthenticateAsAdmin();
+
+        (Guid firstTournamentId, Guid firstHomeId, Guid firstAwayId) =
+            await CreateMatchTeams("First Tournament", startsInDays: 7);
+        (Guid secondTournamentId, Guid secondHomeId, Guid secondAwayId) =
+            await CreateMatchTeams("Second Tournament", startsInDays: 14);
+        (Guid thirdTournamentId, Guid thirdHomeId, Guid thirdAwayId) =
+            await CreateMatchTeams("Third Tournament", startsInDays: 21);
+
+        await Client.PostAsJsonAsync("/api/matches", new CreateMatchRequest(firstTournamentId, firstHomeId, firstAwayId, null, "A"));
+        await Client.PostAsJsonAsync("/api/matches", new CreateMatchRequest(secondTournamentId, secondHomeId, secondAwayId, null, "B"));
+        await Client.PostAsJsonAsync("/api/matches", new CreateMatchRequest(thirdTournamentId, thirdHomeId, thirdAwayId, null, "C"));
+
+        HttpResponseMessage response = await Client.GetAsync($"/api/matches?tournamentIds={firstTournamentId},{thirdTournamentId}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Envelope<PaginationResponse<MatchResponse>> envelope =
+            await ReadEnvelope<PaginationResponse<MatchResponse>>(response);
+
+        Assert.NotNull(envelope.Result);
+        Assert.Equal(2, envelope.Result.Items.Count);
+        Assert.Contains(envelope.Result.Items, match => match.TournamentId == firstTournamentId);
+        Assert.Contains(envelope.Result.Items, match => match.TournamentId == thirdTournamentId);
+        Assert.DoesNotContain(envelope.Result.Items, match => match.TournamentId == secondTournamentId);
+    }
+
+    [Fact]
     public async Task UpdateMatchScore_WithValidScore_CompletesMatch()
     {
         await AuthenticateAsAdmin();
@@ -104,6 +133,26 @@ public sealed class MatchFeatureTests : VolleyManagerBaseTests
     }
 
     [Fact]
+    public async Task DeleteMatch_WithExistingMatch_RemovesMatch()
+    {
+        await AuthenticateAsAdmin();
+
+        (Guid tournamentId, Guid homeTeamId, Guid awayTeamId) = await CreateMatchTeams();
+        HttpResponseMessage createResponse = await Client.PostAsJsonAsync(
+            "/api/matches",
+            new CreateMatchRequest(tournamentId, homeTeamId, awayTeamId, null, "A"));
+        Envelope<MatchResponse> createdEnvelope = await ReadEnvelope<MatchResponse>(createResponse);
+        Assert.NotNull(createdEnvelope.Result);
+
+        HttpResponseMessage deleteResponse = await Client.DeleteAsync($"/api/matches/{createdEnvelope.Result.Id}");
+
+        Assert.Equal(HttpStatusCode.OK, deleteResponse.StatusCode);
+        int matchCount = await ExecuteInMatchesDb(async dbContext =>
+            await dbContext.Matches.CountAsync(match => match.Id == createdEnvelope.Result.Id));
+        Assert.Equal(0, matchCount);
+    }
+
+    [Fact]
     public async Task GenerateMatches_WithValidRequest_CreatesRoundRobinMatches()
     {
         await AuthenticateAsAdmin();
@@ -114,7 +163,7 @@ public sealed class MatchFeatureTests : VolleyManagerBaseTests
         await CreateTournamentTeamValid(tournamentId, "Team C");
         await CreateTournamentTeamValid(tournamentId, "Team D");
         DateTimeOffset startAt = new(2026, 6, 10, 9, 0, 0, TimeSpan.Zero);
-        GenerateMatchesRequest request = new(tournamentId, startAt, 2, 50, "Court 1");
+        GenerateMatchesRequest request = new(tournamentId, startAt, 2, 50, "Court 1", false, null);
 
         HttpResponseMessage response = await Client.PostAsJsonAsync("/api/matches/generate", request);
 
@@ -134,6 +183,37 @@ public sealed class MatchFeatureTests : VolleyManagerBaseTests
         int matchCount = await ExecuteInMatchesDb(async dbContext =>
             await dbContext.Matches.CountAsync(match => match.TournamentId == tournamentId));
         Assert.Equal(2, matchCount);
+    }
+
+    [Fact]
+    public async Task GenerateMatches_WithPlayoffTemplates_CreatesFutureTemplateMatches()
+    {
+        await AuthenticateAsAdmin();
+
+        Guid tournamentId = await CreateTournamentValid();
+        await CreateTournamentTeamValid(tournamentId, "Team A");
+        await CreateTournamentTeamValid(tournamentId, "Team B");
+        await CreateTournamentTeamValid(tournamentId, "Team C");
+        await CreateTournamentTeamValid(tournamentId, "Team D");
+        DateTimeOffset startAt = new(2026, 6, 10, 9, 0, 0, TimeSpan.Zero);
+        GenerateMatchesRequest request = new(tournamentId, startAt, 2, 50, "Court 1", true, 4);
+
+        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/matches/generate", request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Envelope<IReadOnlyList<MatchResponse>> envelope = await ReadEnvelope<IReadOnlyList<MatchResponse>>(response);
+        Assert.NotNull(envelope.Result);
+        Assert.Equal(6, envelope.Result.Count);
+        Assert.Equal(2, envelope.Result.Count(match => match.Stage == "Group"));
+        Assert.Equal(2, envelope.Result.Count(match => match.Stage == "SemiFinal"));
+        Assert.Single(envelope.Result, match => match.Stage == "ThirdPlace");
+        Assert.Single(envelope.Result, match => match.Stage == "Final");
+
+        MatchResponse templateMatch = envelope.Result.First(match => match.Stage == "SemiFinal");
+        Assert.Null(templateMatch.HomeTournamentTeamId);
+        Assert.Null(templateMatch.AwayTournamentTeamId);
+        Assert.False(string.IsNullOrWhiteSpace(templateMatch.HomePlaceholder));
+        Assert.False(string.IsNullOrWhiteSpace(templateMatch.AwayPlaceholder));
     }
 
     [Fact]

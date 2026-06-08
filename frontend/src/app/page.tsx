@@ -210,7 +210,7 @@ function MatchRow({ match }: { match: Match }) {
       <div>
         <p className="font-medium">{formatDateTime(match.scheduledAt)}</p>
         <p className="mt-1 font-mono text-xs text-muted-foreground">
-          {shortId(match.homeTournamentTeamId)} - {shortId(match.awayTournamentTeamId)}
+          {getMatchSideLabel(match.homeTournamentTeamId, match.homePlaceholder)} - {getMatchSideLabel(match.awayTournamentTeamId, match.awayPlaceholder)}
         </p>
       </div>
       <div className="flex items-center justify-between gap-3 sm:justify-end">
@@ -219,6 +219,10 @@ function MatchRow({ match }: { match: Match }) {
       </div>
     </div>
   );
+}
+
+function getMatchSideLabel(teamId: string | null, placeholder: string | null) {
+  return teamId ? shortId(teamId) : placeholder ?? "TBD";
 }
 
 function InfoLine({ label, value }: { label: string; value: string }) {

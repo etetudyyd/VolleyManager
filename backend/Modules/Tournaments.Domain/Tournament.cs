@@ -159,6 +159,47 @@ public sealed class Tournament
         return UnitResult.Success<Error>();
     }
 
+    public UnitResult<Error> SetStatus(TournamentStatus status, TimeProvider timeProvider)
+    {
+        Status = status;
+        UpdatedAt = timeProvider.GetUtcNow();
+
+        return UnitResult.Success<Error>();
+    }
+
+    public bool ApplyDateStatus(DateTimeOffset now, TimeProvider timeProvider)
+    {
+        if (Status is TournamentStatus.Archived)
+        {
+            return false;
+        }
+
+        TournamentStatus nextStatus = Status;
+
+        if (now >= EndsAt)
+        {
+            nextStatus = TournamentStatus.Completed;
+        }
+        else if (now >= StartsAt)
+        {
+            nextStatus = TournamentStatus.InProgress;
+        }
+        else if (now >= RegistrationDeadline && Status is TournamentStatus.RegistrationOpen)
+        {
+            nextStatus = TournamentStatus.RegistrationClosed;
+        }
+
+        if (nextStatus == Status)
+        {
+            return false;
+        }
+
+        Status = nextStatus;
+        UpdatedAt = timeProvider.GetUtcNow();
+
+        return true;
+    }
+
     public UnitResult<Error> UpdateDetails(
         string title,
         string? description,

@@ -5,4 +5,6 @@ public sealed record GenerateMatchesRequest(
     DateTimeOffset StartAt,
     int GroupsCount,
     int? MatchDurationMinutes,
-    string? Court);
+    string? Court,
+    bool IncludePlayoffTemplates = true,
+    int? PlayoffTeamsCount = null);
