@@ -18,5 +18,8 @@ public record S3Options
     public int RecommendedChunkSizeBytes { get; set; } = 10 * 1024 * 1024;
 
     public int MaxChunks { get; set; } = 10_000;
+
+    public bool InitializeBucketsOnStartup { get; init; } = true;
+
     public IReadOnlyList<string> RequiredBuckets { get; init; } = [];
 }

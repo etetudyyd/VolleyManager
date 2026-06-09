@@ -20,9 +20,14 @@ public class S3BucketInitializationService : BackgroundService
     {
         try
         {
+            if (!_s3Options.InitializeBucketsOnStartup)
+            {
+                _logger.LogInformation("S3 bucket initialization is disabled");
+                return;
+            }
+
             if (_s3Options.RequiredBuckets.Count == 0)
             {
-                _logger.LogInformation("S3 bucket initialization service required buckets");
                 throw new InvalidOperationException("RequiredBuckets is required");
             }
 
@@ -77,7 +82,7 @@ public class S3BucketInitializationService : BackgroundService
                                               "AWS": ["*"]
                                           },
                                       "Action": ["s3:GetObject"],
-                                      "Resource": ["arn:aws:s3:::{{bucketName}}/"]
+                                      "Resource": ["arn:aws:s3:::{{bucketName}}/*"]
                                       }
                                   ]
                               }

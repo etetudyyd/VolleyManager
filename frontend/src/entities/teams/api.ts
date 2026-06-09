@@ -2,7 +2,14 @@ import { infiniteQueryOptions } from "@tanstack/react-query";
 import { apiClient, unwrapEnvelope } from "@/shared/api/axios-instance";
 import { Envelope } from "@/shared/api/envelope";
 import { PAGE_SIZE, PaginationResponse } from "@/shared/api/types";
-import { TeamNotification, TournamentTeam, TournamentTeamJoinRequest, TournamentTeamPlayer, TournamentTeamRoster } from "./types";
+import {
+  PlayerTournament,
+  TeamNotification,
+  TournamentTeam,
+  TournamentTeamJoinRequest,
+  TournamentTeamPlayer,
+  TournamentTeamRoster,
+} from "./types";
 
 const TEAMS_API_PATH = "/tournament-teams";
 
@@ -125,6 +132,13 @@ export const teamsApi = {
 
   getNotifications: async () => {
     const response = await apiClient.get<Envelope<TeamNotification[]>>(`${TEAMS_API_PATH}/notifications`);
+    return unwrapEnvelope(response.data);
+  },
+
+  getPlayerTournaments: async (playerId: string) => {
+    const response = await apiClient.get<Envelope<PlayerTournament[]>>(
+      `${TEAMS_API_PATH}/players/${playerId}/tournaments`,
+    );
     return unwrapEnvelope(response.data);
   },
 };

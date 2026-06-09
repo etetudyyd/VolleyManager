@@ -47,8 +47,11 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Docker
       ASPNETCORE_URLS: http://+:8080
+      DataProtection__KeysPath: /var/lib/volleymanager/data-protection-keys
     expose:
       - "8080"
+    volumes:
+      - volleymanager_data_protection_keys:/var/lib/volleymanager/data-protection-keys
 
   frontend:
     build:
@@ -77,3 +80,4 @@ services:
 volumes:
   volleymanager_postgres_data_v18:
   volleymanager_minio_data:
+  volleymanager_data_protection_keys:

@@ -59,3 +59,15 @@ export type TeamNotification = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type PlayerTournament = {
+  tournamentId: string;
+  slug: string;
+  title: string;
+  status: string;
+  startsAt: string;
+  endsAt: string;
+  teamId: string;
+  teamName: string;
+  completedMatchesCount: number;
+};

@@ -215,6 +215,11 @@ npm run typecheck
 npm run build
 ```
 
+## Production
+
+Use [docs/production-deployment-plan.md](docs/production-deployment-plan.md) as the deployment checklist.
+Use `.env.production.example` only as a list of required variables; keep real production secrets outside git.
+
 ## Notes
 
 - The .NET SDK version is pinned in `global.json`.
