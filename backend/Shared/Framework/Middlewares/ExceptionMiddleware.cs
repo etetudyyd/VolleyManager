@@ -1,6 +1,7 @@
 ﻿using System.Security.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SharedKernel;
 using SharedKernel.Exceptions;
@@ -10,11 +11,16 @@ namespace Framework.Middlewares;
 public class ExceptionMiddleware
 {
     private readonly RequestDelegate _next;
+    private readonly IHostEnvironment _environment;
     private readonly ILogger<ExceptionMiddleware> _logger;
 
-    public ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddleware> logger)
+    public ExceptionMiddleware(
+        RequestDelegate next,
+        IHostEnvironment environment,
+        ILogger<ExceptionMiddleware> logger)
     {
         _next = next;
+        _environment = environment;
         _logger = logger;
     }
 
@@ -48,7 +54,7 @@ public class ExceptionMiddleware
 
             BadHttpRequestException => (StatusCodes.Status400BadRequest, Error.Validation("request.invalid", exception.Message)),
 
-            _ => (StatusCodes.Status500InternalServerError, Error.Failure("server.internal", exception.Message))
+            _ => (StatusCodes.Status500InternalServerError, Error.Failure("server.internal", GetInternalServerErrorMessage(exception)))
         };
 
         var envelope = Envelope.Fail(error);
@@ -57,6 +63,11 @@ public class ExceptionMiddleware
 
         await context.Response.WriteAsJsonAsync(envelope);
     }
+
+    private string GetInternalServerErrorMessage(Exception exception) =>
+        _environment.IsProduction()
+            ? "An unexpected server error occurred."
+            : exception.Message;
 }
 
 public static class ExceptionMiddlewareExtensions

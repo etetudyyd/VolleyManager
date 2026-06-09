@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using Auth.Contracts;
+using Matches.Domain;
+using Matches.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Http;
@@ -22,6 +24,7 @@ namespace TournamentTeams.Presentation.Controllers;
 public sealed class TournamentTeamsController : ControllerBase
 {
     private readonly TournamentTeamsDbContext _dbContext;
+    private readonly MatchesDbContext _matchesDbContext;
     private readonly PlayersDbContext _playersDbContext;
     private readonly TournamentsDbContext _tournamentsDbContext;
     private readonly TimeProvider _timeProvider;
@@ -29,16 +32,112 @@ public sealed class TournamentTeamsController : ControllerBase
 
     public TournamentTeamsController(
         TournamentTeamsDbContext dbContext,
+        MatchesDbContext matchesDbContext,
         PlayersDbContext playersDbContext,
         TournamentsDbContext tournamentsDbContext,
         TimeProvider timeProvider,
         IOptions<IdentityOptions> identityOptions)
     {
         _dbContext = dbContext;
+        _matchesDbContext = matchesDbContext;
         _playersDbContext = playersDbContext;
         _tournamentsDbContext = tournamentsDbContext;
         _timeProvider = timeProvider;
         _identityOptions = identityOptions.Value;
+    }
+
+    [HttpGet("players/{playerId:guid}/tournaments")]
+    public async Task<IActionResult> GetPlayerTournaments(Guid playerId, CancellationToken cancellationToken)
+    {
+        bool playerExists = await _playersDbContext.Players
+            .AsNoTracking()
+            .AnyAsync(player => player.Id == playerId, cancellationToken);
+        if (!playerExists)
+        {
+            return NotFound(Envelope.Fail(Players.Domain.PlayerErrors.NotFound(playerId)));
+        }
+
+        var playerTeams = await _dbContext.TournamentTeamPlayers
+            .AsNoTracking()
+            .Where(player => player.PlayerId == playerId)
+            .Join(
+                _dbContext.TournamentTeams.AsNoTracking(),
+                player => player.TournamentTeamId,
+                team => team.Id,
+                (player, team) => new
+                {
+                    player.TournamentId,
+                    TeamId = team.Id,
+                    TeamName = team.Name,
+                })
+            .ToListAsync(cancellationToken);
+
+        Guid[] tournamentIds = playerTeams
+            .Select(team => team.TournamentId)
+            .Distinct()
+            .ToArray();
+        Guid[] teamIds = playerTeams
+            .Select(team => team.TeamId)
+            .Distinct()
+            .ToArray();
+
+        if (tournamentIds.Length == 0 || teamIds.Length == 0)
+        {
+            return Ok(Envelope<IReadOnlyList<PlayerTournamentResponse>>.Ok([]));
+        }
+
+        Dictionary<Guid, int> completedMatchesByTeam = await _matchesDbContext.Matches
+            .AsNoTracking()
+            .Where(match =>
+                match.Status == MatchStatus.Completed
+                && ((match.HomeTournamentTeamId.HasValue && teamIds.Contains(match.HomeTournamentTeamId.Value))
+                    || (match.AwayTournamentTeamId.HasValue && teamIds.Contains(match.AwayTournamentTeamId.Value))))
+            .GroupBy(match => match.HomeTournamentTeamId.HasValue && teamIds.Contains(match.HomeTournamentTeamId.Value)
+                ? match.HomeTournamentTeamId!.Value
+                : match.AwayTournamentTeamId!.Value)
+            .Select(group => new { TeamId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.TeamId, row => row.Count, cancellationToken);
+
+        var tournaments = await _tournamentsDbContext.Tournaments
+            .AsNoTracking()
+            .Where(tournament => tournamentIds.Contains(tournament.Id))
+            .Select(tournament => new
+            {
+                tournament.Id,
+                Slug = tournament.Slug.Value,
+                Title = tournament.Title.Value,
+                Status = tournament.Status.ToString(),
+                tournament.StartsAt,
+                tournament.EndsAt,
+            })
+            .ToDictionaryAsync(tournament => tournament.Id, cancellationToken);
+
+        List<PlayerTournamentResponse> response = playerTeams
+            .Select(team => new
+            {
+                Team = team,
+                CompletedMatchesCount = completedMatchesByTeam.GetValueOrDefault(team.TeamId),
+            })
+            .Where(row => row.CompletedMatchesCount > 0 && tournaments.ContainsKey(row.Team.TournamentId))
+            .Select(row =>
+            {
+                var tournament = tournaments[row.Team.TournamentId];
+                return new PlayerTournamentResponse(
+                    tournament.Id,
+                    tournament.Slug,
+                    tournament.Title,
+                    tournament.Status,
+                    tournament.StartsAt,
+                    tournament.EndsAt,
+                    row.Team.TeamId,
+                    row.Team.TeamName,
+                    row.CompletedMatchesCount);
+            })
+            .OrderByDescending(tournament => tournament.EndsAt)
+            .ThenBy(tournament => tournament.Title)
+            .ToList();
+
+        return Ok(Envelope<IReadOnlyList<PlayerTournamentResponse>>.Ok(response));
     }
 
     [HttpGet]
